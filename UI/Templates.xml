@@ -1,0 +1,23 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.blizzard.com/wow/ui/ https://raw.githubusercontent.com/Gethe/wow-ui-source/live/Interface/AddOns/Blizzard_SharedXML/UI.xsd">
+
+    <!-- One row of a Spitlist table. Columns are laid out in Lua (UI/MainFrame.lua). -->
+    <Button name="SpitlistRowTemplate" virtual="true">
+        <Size y="20"/>
+        <Layers>
+            <Layer level="BACKGROUND">
+                <Texture parentKey="Stripe" setAllPoints="true" hidden="true">
+                    <Color r="1" g="1" b="1" a="0.05"/>
+                </Texture>
+            </Layer>
+            <Layer level="ARTWORK">
+                <FontString parentKey="Col1" inherits="GameFontHighlightSmall" justifyH="LEFT" maxLines="1"/>
+                <FontString parentKey="Col2" inherits="GameFontHighlightSmall" justifyH="LEFT" maxLines="1"/>
+                <FontString parentKey="Col3" inherits="GameFontHighlightSmall" justifyH="LEFT" maxLines="1"/>
+                <FontString parentKey="Col4" inherits="GameFontHighlightSmall" justifyH="LEFT" maxLines="1"/>
+                <FontString parentKey="Col5" inherits="GameFontHighlightSmall" justifyH="LEFT" maxLines="1"/>
+            </Layer>
+        </Layers>
+        <HighlightTexture file="Interface\QuestFrame\UI-QuestTitleHighlight" alphaMode="ADD"/>
+    </Button>
+</Ui>

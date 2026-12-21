@@ -1,0 +1,21 @@
+name: Release
+
+# Push a tag like v1.0.0 -> the packager fetches the libraries, sets the version
+# and attaches Spitlist-v1.0.0.zip to a GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: BigWigsMods/packager@v2
+        env:
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}

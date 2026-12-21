@@ -1,0 +1,36 @@
+## Interface: 16001
+## Title: Spitlist
+## Notes: Guild-shared list of players to avoid. Right-click a player's portrait to add them.
+## Author: Spitlist contributors
+## Version: @project-version@
+## Category: Social
+## IconTexture: Interface\Icons\Spell_Nature_Acid_01
+## SavedVariables: SpitlistDB
+## SavedVariablesPerCharacter: SpitlistCharDB
+## AddonCompartmentFunc: Spitlist_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: Spitlist_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: Spitlist_OnAddonCompartmentLeave
+
+embeds.xml
+
+Init.lua
+Util.lua
+Data.lua
+Permissions.lua
+Comm.lua
+Notify.lua
+Actions.lua
+Dialogs.lua
+Menu.lua
+AutoSpit.lua
+Kills.lua
+
+UI\Templates.xml
+UI\MainFrame.lua
+UI\ListTab.lua
+UI\ScoreboardTab.lua
+UI\Tooltip.lua
+UI\UnitIcons.lua
+UI\Settings.lua
+
+Core.lua
