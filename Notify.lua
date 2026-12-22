@@ -18,16 +18,16 @@ end
 function Notify.ColoredName(full, class)
     local name = Util.ShortName(full)
     local color = class and C_ClassColor and C_ClassColor.GetClassColor(class)
-    return color and color:WrapTextInColorCode(name) or ("|cffffd100" .. name .. "|r")
+    return color and color:WrapTextInColorCode(name) or Theme.Color("lily", name)
 end
 
---- Clickable, class-colored player link: |Hplayer:Name-Realm|h[Name]|h
+--- Clickable, class-colored player link: |Hplayer:Elroy Jenkins|h[Elroy Jenkins]|h
 function Notify.PlayerLink(full, class)
     return "|Hplayer:" .. full .. "|h[" .. Notify.ColoredName(full, class) .. "]|h"
 end
 
 local function entryLink(entry)
-    return Notify.PlayerLink(Util.FullName(entry.name, entry.realm), entry.class)
+    return Notify.PlayerLink(Util.DisplayName(entry.first, entry.surname), entry.class)
 end
 
 local function quote(reason)
@@ -89,13 +89,13 @@ function Notify:ScanGroup()
     local prefix = raid and "raid" or "party"
     local count = raid and GetNumGroupMembers() or GetNumSubgroupMembers()
     for i = 1, count do
-        local name, realm = UnitName(prefix .. i)
-        name, realm = ns.SafeString(name), ns.SafeString(realm)
-        if name then
-            local entry = Data:IsListed(name, Util.NormalizeRealm(realm) or ns.playerRealm)
+        local first, surname = ns:UnitIdentity(prefix .. i)
+        if first then
+            local entry = Data:IsListed(first, surname)
             if entry and not warnedInGroup[entry.key] then
                 warnedInGroup[entry.key] = true
-                bigWarning(format(L["Toad alert! Spitlisted player in your group: %s (%s)"], entry.name, entry.reason))
+                bigWarning(format(L["Toad alert! Spitlisted player in your group: %s (%s)"],
+                    Util.DisplayName(entry.first, entry.surname), entry.reason))
             end
         end
     end
@@ -108,13 +108,13 @@ local function warnContact(sender, template)
     if not Data.store or not ns:Settings().whisperWarn then return end
     sender = ns.SafeString(sender)
     if not sender then return end
-    local name, realm = Util.SplitFullName(sender, ns.playerRealm)
-    local entry = name and realm and Data:IsListed(name, realm)
+    local first, surname = Util.ParseCharacter(sender)
+    local entry = first and Data:IsListed(first, surname)
     if not entry then return end
     local now = GetTime()
     if lastContactWarning[entry.key] and now - lastContactWarning[entry.key] < CONTACT_WARN_INTERVAL then return end
     lastContactWarning[entry.key] = now
-    ns:Print(Theme.Color("tongue", format(template, entry.name, entry.reason)))
+    ns:Print(Theme.Color("tongue", format(template, Util.DisplayName(entry.first, entry.surname), entry.reason)))
 end
 
 --- "Frog of the day": the member with the most spittable kills in the last 24 hours.
@@ -124,7 +124,7 @@ function Notify:DailyChampion()
     local champ = Data:Scoreboard(now - 24 * 60 * 60)[1]
     if champ then
         local plural = champ.kills == 1 and L["spittable"] or L["spittables"]
-        if Util.SameName(champ.killer, ns.playerFull) then
+        if Util.KeyFromText(champ.killer) == ns.playerKey then
             ns:Print(Theme.Color("lily", format(L["You are the Frog of the Day! %d %s squashed in the last 24 hours. Ribbit!"],
                 champ.kills, plural)))
         else

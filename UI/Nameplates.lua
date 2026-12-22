@@ -61,11 +61,8 @@ end
 local function listedEntry(unit)
     if not Data.store or not ns:Settings().nameplateMarker then return nil end
     if ns.SafeBool(UnitIsPlayer(unit)) == false then return nil end -- secret = unknown: name decides
-    local name, realm = UnitName(unit)
-    name, realm = ns.SafeString(name), ns.SafeString(realm)
-    if not name then return nil end
-    realm = Util.NormalizeRealm(realm) or ns:GetPlayerRealm()
-    return realm and Data:IsListed(name, realm)
+    local first, surname = ns:UnitIdentity(unit)
+    return first and Data:IsListed(first, surname)
 end
 
 local function hideMarker(plate)
@@ -95,6 +92,49 @@ function Nameplates:UpdateAll()
     for unit, plate in pairs(unitPlates) do
         hideMarker(plate)
         update(unit)
+    end
+end
+
+--- /spitlist plates: what the addon sees for every visible nameplate, and why a marker
+--- is or isn't shown. Meant for troubleshooting in game.
+function Nameplates:Diagnose()
+    local settings = ns:Settings()
+    ns:Print(string.format(L["Nameplate check: marker setting %s, list %s, %d entries."],
+        settings.nameplateMarker and "ON" or "OFF", Data.store and "ready" or "NOT READY", Data:Count()))
+    if not C_NamePlate or not C_NamePlate.GetNamePlateForUnit then
+        return ns:Print(L["This client has no nameplate API (C_NamePlate)."])
+    end
+    local seen = 0
+    for i = 1, 40 do
+        local unit = "nameplate" .. i
+        if ns.SafeBool(UnitExists(unit)) then
+            seen = seen + 1
+            local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, unit)
+            local status
+            if not ok or not plate then
+                status = "no plate frame"
+            elseif plate.IsForbidden and plate:IsForbidden() then
+                status = "forbidden plate (locked by the game here)"
+            elseif ns.SafeBool(UnitIsPlayer(unit)) == false then
+                status = "not a player"
+            else
+                local first, surname = ns:UnitIdentity(unit)
+                if not first then
+                    status = "name hidden or unreadable"
+                else
+                    local who = Util.DisplayName(first, surname)
+                    local entry = Data:IsListed(first, surname)
+                    local marker = markers[plate]
+                    status = entry and string.format("%s: LISTED, marker %s", who,
+                        marker and marker:IsShown() and "shown" or "NOT shown")
+                        or string.format("%s: not on the list", who)
+                end
+            end
+            DEFAULT_CHAT_FRAME:AddMessage(string.format("   %s: %s", unit, status))
+        end
+    end
+    if seen == 0 then
+        ns:Print(L["No nameplates are visible. Friendly players need friendly nameplates turned on (Shift+V)."])
     end
 end
 

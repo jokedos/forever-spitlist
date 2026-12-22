@@ -1,5 +1,5 @@
--- Spitlist: user-level actions. UI, menus, dialogs and slash commands call
--- these; they update the data, broadcast to the guild and give feedback.
+-- Spitlist: user-level actions and player identity. UI, menus, dialogs and slash
+-- commands call these; they update the data, broadcast to the guild and give feedback.
 
 local _, ns = ...
 local Util, Data, L = ns.Util, ns.Data, ns.L
@@ -26,76 +26,68 @@ local function ready()
     return false
 end
 
--- Used when the client reports no realm at all (Forever may not expose classic realm
--- names). Every client falls back to the same value, so keys still match guild-wide.
-ns.FALLBACK_REALM = "Forever"
+---------------------------------------------------------------------------
+-- Identity. On Forever, UnitName(unit) returns first name and SURNAME (where
+-- retail returns name and realm). A second value that isn't a valid name part
+-- (e.g. a backend realm with digits) is ignored.
+---------------------------------------------------------------------------
 
-local function call(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    local ok, a, b = pcall(fn, ...)
-    if ok then return a, b end
-end
-
---- Tries every API that can tell us our realm. Returns the realm and which source gave it.
-function ns:DetectRealm()
-    local sources = {
-        { "GetNormalizedRealmName", function() return call(GetNormalizedRealmName) end },
-        { "UnitFullName", function() return select(2, call(UnitFullName, "player")) end },
-        { "GetRealmName", function() return call(GetRealmName) end },
-        { "GetGuildInfo", function() return select(4, call(GetGuildInfo, "player")) end },
-    }
-    for _, source in ipairs(sources) do
-        local realm = Util.NormalizeRealm(ns.SafeString(source[2]()))
-        if realm and Util.IsValidRealm(realm) then return realm, source[1] end
+--- First name, surname of the player shown in `unit`, or nil (missing/secret/invalid).
+function ns:UnitIdentity(unit)
+    local first, second = UnitName(unit)
+    first, second = ns.SafeString(first), ns.SafeString(second)
+    if not first then return nil end
+    local f, s = Util.ParseCharacter(first) -- the first value may already be "First Surname"
+    if not f then return nil end
+    if not s and second and Util.IsValidNamePart(second) then
+        s = Util.Capitalize(second)
     end
-    return ns.FALLBACK_REALM, "fallback"
+    return f, s
 end
 
---- Your own realm, looked up again if it wasn't available at login.
-function ns:GetPlayerRealm()
-    if not ns.playerRealm then
-        local realm, source = ns:DetectRealm()
-        -- only settle for the fallback once we're in the world and the APIs had their chance
-        if source == "fallback" and not ns.worldEntered then return nil end
-        ns.realmSource = source
-        ns.playerRealm = realm
-        if ns.playerRealm and not ns.playerFull then
-            local name = ns.SafeString(UnitName("player"))
-            if name then
-                ns.playerFull = Util.FullName(name, ns.playerRealm)
-                ns.playerKey = Util.Key(name, ns.playerRealm)
-            end
-        end
-    end
-    return ns.playerRealm
+--- Sets ns.playerFirst/playerSurname/playerFull/playerKey from the logged-in character.
+function ns:LoadPlayerIdentity()
+    if ns.playerFull then return ns.playerFull end
+    local first, surname = ns:UnitIdentity("player")
+    if not first then return nil end
+    ns.playerFirst, ns.playerSurname = first, surname
+    ns.playerFull = Util.DisplayName(first, surname)
+    ns.playerKey = Util.CharacterKey(first, surname)
+    return ns.playerFull
 end
 
---- Accepts "Name", "Name-Realm" (typed or pasted) or separate parts; returns name, realm or nil.
-function ns:ResolveName(nameOrFull, realm)
-    if realm then
-        return Util.Capitalize(Util.CleanNameInput(nameOrFull)), Util.NormalizeRealm(realm)
-    end
-    return Util.SplitFullName(Util.CleanNameInput(nameOrFull), ns:GetPlayerRealm())
+--- Parses a typed or pasted name ("Elroy", "Elroy Jenkins"). Returns first, surname or nil.
+function ns:ResolveName(text)
+    return Util.ParseCharacter(text)
 end
 
-function ns:AddPlayer(name, realm, reason, class)
+---------------------------------------------------------------------------
+-- Actions
+---------------------------------------------------------------------------
+
+function ns:AddPlayer(first, surname, reason, class)
     if not ready() then return end
-    local entry, err = Data:Add(name, realm, reason, ns.playerFull, GetServerTime(), class)
-    if not entry then return fail(err, name) end
+    local entry, err = Data:Add(first, surname, reason, ns.playerFull, GetServerTime(), class)
+    if not entry then return fail(err, Util.DisplayName(first, surname or nil)) end
     ns.Comm:BroadcastEntry(entry)
     ns:Fire("ENTRIES_CHANGED")
-    ns:Print(format(L["Added %s to the Spitlist."], ns.Notify.PlayerLink(Util.FullName(entry.name, entry.realm), entry.class)))
+    ns:Print(format(L["Added %s to the Spitlist."],
+        ns.Notify.PlayerLink(Util.DisplayName(entry.first, entry.surname), entry.class)))
     return entry
+end
+
+local function displayOf(entry, fallback)
+    return entry and Util.DisplayName(entry.first, entry.surname) or fallback
 end
 
 function ns:EditReason(key, reason)
     if not ready() then return end
     local current = Data:GetEntry(key)
     local entry, err = Data:UpdateReason(key, reason, ns.playerFull, GetServerTime())
-    if not entry then return fail(err, current and current.name or key) end
+    if not entry then return fail(err, displayOf(current, key)) end
     ns.Comm:BroadcastEntry(entry)
     ns:Fire("ENTRIES_CHANGED")
-    ns:Print(format(L["Updated the reason for %s."], entry.name))
+    ns:Print(format(L["Updated the reason for %s."], displayOf(entry)))
     return entry
 end
 
@@ -103,18 +95,18 @@ function ns:RemovePlayer(key)
     if not ready() then return end
     local current = Data:GetEntry(key)
     local entry, err = Data:Remove(key, ns.playerFull, GetServerTime())
-    if not entry then return fail(err, current and current.name or key) end
+    if not entry then return fail(err, displayOf(current, key)) end
     ns.Comm:BroadcastEntry(entry)
     ns:Fire("ENTRIES_CHANGED")
-    ns:Print(format(L["Removed %s from the Spitlist."], entry.name))
+    ns:Print(format(L["Removed %s from the Spitlist."], displayOf(entry)))
     return entry
 end
 
 --- Records a kill by the local player. Called by Kills.lua (detected) or by a manual claim.
-function ns:RecordKill(name, realm, killingBlow, claimed)
-    if not Data.store or not Data:IsListed(name, realm) then return end
+function ns:RecordKill(first, surname, killingBlow, claimed)
+    if not Data.store or not ns.playerFull or not Data:IsListed(first, surname) then return end
     local zone = ns.SafeString(GetRealZoneText and GetRealZoneText())
-    local kill = Data.BuildKill(ns.playerFull, name, realm, GetServerTime(), killingBlow, claimed, zone)
+    local kill = Data.BuildKill(ns.playerFull, first, surname, GetServerTime(), killingBlow, claimed, zone)
     local kind, stored = Data:MergeKill(kill, GetServerTime())
     if not kind then return end
     ns.Comm:BroadcastKill(stored)
@@ -136,5 +128,5 @@ function ns:ClaimKill(key)
         return
     end
     lastClaim[key] = now
-    return ns:RecordKill(entry.name, entry.realm, false, true)
+    return ns:RecordKill(entry.first, entry.surname, false, true)
 end

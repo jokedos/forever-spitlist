@@ -1,91 +1,78 @@
 local helpers = require("tests.helpers")
 local Util = helpers.load({ "Util.lua" }).Util
 
-describe("Util names", function()
-    it("splits and capitalizes Name-Realm", function()
-        local name, realm = Util.SplitFullName("gANKmaster-Some Realm")
-        assert.are.equal("Gankmaster", name)
-        assert.are.equal("SomeRealm", realm)
+describe("Util.ParseCharacter (Forever names: first name + optional surname)", function()
+    local cases = {
+        -- input                                  first          surname
+        { "Elroy",                                "Elroy",       nil },
+        { "Elroy Jenkins",                        "Elroy",       "Jenkins" },
+        { "elroy jenkins",                        "Elroy",       "Jenkins" },
+        { "  Elroy   Jenkins  ",                  "Elroy",       "Jenkins" },
+        { "Elroy-ClassicBetaPvP2",                "Elroy",       nil },       -- backend realm suffix dropped
+        { "Elroy Jenkins-ClassicBetaPvP2",        "Elroy",       "Jenkins" },
+        { "Elroy Jenkins - Some Realm",           "Elroy",       "Jenkins" },
+        { "[|cffc41f3bElroy Jenkins|r]",          "Elroy",       "Jenkins" }, -- pasted link / colors
+        { "Elroy\194\160Jenkins",                 "Elroy",       "Jenkins" }, -- no-break space
+        { "\226\128\139Elroy Jenkins\239\187\191", "Elroy",     "Jenkins" }, -- zero-width / BOM
+        { "Väinö Mörkö",                          "Väinö",       "Mörkö" },
+        { "McAllister",                           "McAllister",  nil },       -- case kept beyond the first letter
+    }
+    for _, case in ipairs(cases) do
+        it("parses " .. string.format("%q", case[1]), function()
+            local first, surname = Util.ParseCharacter(case[1])
+            assert.are.equal(case[2], first)
+            assert.are.equal(case[3], surname)
+        end)
+    end
+
+    it("rejects things that can't be a character name", function()
+        for _, bad in ipairs({ "", "   ", "E", "Elroy Leeroy Jenkins", "Elroy1", "Elroy_J", "B|cff", "Elroy J" }) do
+            assert.is_nil(Util.ParseCharacter(bad))
+        end
+        assert.is_nil(Util.ParseCharacter(nil))
+    end)
+end)
+
+describe("Util identity keys", function()
+    it("builds case-insensitive keys with and without surname", function()
+        assert.are.equal("elroy jenkins", Util.CharacterKey("Elroy", "Jenkins"))
+        assert.are.equal("elroy", Util.CharacterKey("Elroy", nil))
+        assert.are.equal(Util.KeyFromText("ELROY jenkins-Realm"), Util.CharacterKey("Elroy", "Jenkins"))
+        assert.are.equal("väinö mörkö", Util.CharacterKey("Väinö", "Mörkö")) -- UTF-8 bytes untouched
     end)
 
-    it("uses the default realm when none is given", function()
-        local name, realm = Util.SplitFullName("  bob ", "Home")
-        assert.are.equal("Bob", name)
-        assert.are.equal("Home", realm)
+    it("treats a first name alone as a different character than first + surname", function()
+        assert.is_true(Util.KeyFromText("Elroy") ~= Util.KeyFromText("Elroy Jenkins"))
     end)
 
-    it("normalizes realms like GetNormalizedRealmName", function()
-        assert.are.equal("AzjolNerub", Util.NormalizeRealm("Azjol-Nerub"))
-        assert.are.equal("Kel'Thuzad", Util.NormalizeRealm("Kel'Thuzad"))
-        assert.is_nil(Util.NormalizeRealm(""))
+    it("compares message senders leniently (senders may omit the surname)", function()
+        assert.is_true(Util.SameCharacter("Elroy Jenkins", "elroy jenkins-Realm"))
+        assert.is_true(Util.SameCharacter("Elroy", "Elroy Jenkins"))
+        assert.is_false(Util.SameCharacter("Elroy Jenkins", "Elroy Smith"))
+        assert.is_false(Util.SameCharacter("Elroy", "Leeroy"))
+        assert.is_false(Util.SameCharacter("Elroy", nil))
     end)
 
-    it("builds case-insensitive keys", function()
-        assert.are.equal(Util.Key("Bob", "Realm"), Util.Key("BOB", "realm"))
-        assert.is_true(Util.SameName("Bob-Realm", "bob-REALM"))
-    end)
-
-    it("validates names", function()
-        assert.is_true(Util.IsValidName("Gankmaster"))
-        assert.is_true(Util.IsValidName("Ätsch"))
-        assert.is_false(Util.IsValidName("Bob Smith"))
-        assert.is_false(Util.IsValidName("Bob1"))
-        assert.is_false(Util.IsValidName("B|cff"))
-        assert.is_false(Util.IsValidName(nil))
-        assert.is_true(Util.IsValidFullName("Bob-Realm"))
-        assert.is_false(Util.IsValidFullName("Bob"))
-        assert.is_true(Util.IsValidName("Åsa"))
-        assert.is_true(Util.IsValidName("Väinö"))
-        assert.is_false(Util.IsValidName("Bob_"))
-        assert.is_true(Util.IsValidRealm("Kel'Thuzad"))
-        assert.is_false(Util.IsValidRealm("Two Words"))
-    end)
-
-    it("keeps UTF-8 letters intact when trimming and sanitizing", function()
-        assert.are.equal("Väinö", Util.Trim("  Väinö \t"))
-        assert.are.equal("Ärrä söi pöllön", Util.SanitizeText("Ärrä  söi\npöllön"))
-        local name, realm = Util.SplitFullName("väinö-Mörkö", "X")
-        assert.are.equal("Väinö", name)
-        assert.are.equal("Mörkö", realm)
+    it("formats display names", function()
+        assert.are.equal("Elroy Jenkins", Util.DisplayName("Elroy", "Jenkins"))
+        assert.are.equal("Elroy", Util.DisplayName("Elroy"))
+        assert.are.equal("Elroy Jenkins", Util.ShortName("Elroy Jenkins-ClassicBetaPvP"))
     end)
 
     it("changes case of ASCII letters only", function()
         assert.are.equal("äbc-xyz", Util.Lower("äBC-XYZ"))
-        assert.are.equal("Ä\195\164", Util.Lower("Ä\195\164")) -- UTF-8 bytes untouched
-        assert.are.equal("väinö-realm", Util.Key("Väinö", "REALM"))
-    end)
-
-    it("keeps multibyte first letters intact when capitalizing", function()
-        assert.are.equal("Ätsch", Util.Capitalize("ÄTSCH"))
-    end)
-end)
-
-describe("Util.CleanNameInput (pasted names)", function()
-    local cases = {
-        { "Gankmaster - Doom Howl", "Gankmaster-Doom Howl" },
-        { "[Gankmaster]", "Gankmaster" },
-        { "|cffc41f3bGankmaster|r", "Gankmaster" },
-        { "|Hplayer:Gankmaster-Realm|h[Gankmaster]|h", "Gankmaster" },
-        { "Gankmaster\194\160", "Gankmaster" },
-        { "\226\128\139Gankmaster\239\187\191", "Gankmaster" },
-        { "\"Gankmaster-Kel'Thuzad\"\n", "Gankmaster-Kel'Thuzad" },
-        { "Väinö", "Väinö" },
-    }
-    for _, case in ipairs(cases) do
-        it("cleans " .. case[1], function()
-            assert.are.equal(case[2], Util.CleanNameInput(case[1]))
-        end)
-    end
-
-    it("produces a valid name and realm after splitting", function()
-        local name, realm = Util.SplitFullName(Util.CleanNameInput("  gankmaster - Doom Howl\194\160"), "Home")
-        assert.are.equal("Gankmaster", name)
-        assert.are.equal("DoomHowl", realm)
-        assert.is_true(Util.IsValidName(name) and Util.IsValidRealm(realm))
+        assert.are.equal("Ä\195\164", Util.Lower("Ä\195\164"))
+        assert.are.equal("Ätsch", Util.Capitalize("Ätsch"))
+        assert.are.equal("Elroy", Util.Capitalize("elroy"))
     end)
 end)
 
 describe("Util text", function()
+    it("keeps UTF-8 letters intact when trimming and sanitizing", function()
+        assert.are.equal("Väinö", Util.Trim("  Väinö \t"))
+        assert.are.equal("Ärrä söi pöllön", Util.SanitizeText("Ärrä  söi\npöllön"))
+    end)
+
     it("strips escape sequences and control characters", function()
         local s = Util.SanitizeText("|cffff0000red|r\nline\ttab  ", 140)
         assert.are.equal("cffff0000redr line tab", s)
@@ -114,6 +101,6 @@ describe("Util hashing and versions", function()
     end)
 
     it("builds kill ids", function()
-        assert.are.equal("alice-realm:1700000000:bob-realm", Util.KillId("Alice-Realm", 1700000000, "bob-realm"))
+        assert.are.equal("alice ash:1700000000:bob", Util.KillId("Alice Ash", 1700000000, "bob"))
     end)
 end)

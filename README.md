@@ -24,16 +24,20 @@ To update, delete the old `Spitlist` folder and unzip the new version. Your list
 
 | I want to… | How |
 |---|---|
-| Add someone | Target them and click the **frog button** on their portrait. Or right-click their portrait (target, focus, party or raid frame) → **Add to Spitlist…**. Or `/spitlist add Name-Realm reason`, or **+ Add player** in the window. |
+| Add someone | Target them and click the **frog button** on their portrait. Or right-click their portrait (target, focus, party or raid frame) → **Add to Spitlist…**. Or type it anywhere, even if they aren't on your layer: **+ Add spittable** in the window, or `/spitlist add Elroy Jenkins: reason`. |
 | See the list | `/spitlist` (or `/spl`), or click Spitlist in the addon button under the minimap. |
-| See why someone is listed | Hover over them (tooltip line), or `/spitlist check Name`. |
+| See why someone is listed | Hover over them (tooltip line), or `/spitlist check Elroy Jenkins`. |
 | Change the reason / remove | Right-click their portrait or their row in the list → **Edit reason…** / **Remove from Spitlist**. |
-| Claim a kill the addon missed | Right-click → **I killed them (claim)**, or `/spitlist claim Name`. |
+| Claim a kill the addon missed | Right-click → **I killed them (claim)**, or `/spitlist claim Elroy Jenkins`. |
 | See the scoreboard | The **Top Spitters** tab, or `/spitlist top`. Frog of the Day: `/spitlist today`. |
 | Force a sync | `/spitlist sync` |
 | Change settings | **Settings** button in the window, `/spitlist config`, or Esc → Options → AddOns → Spitlist. |
 
 `/spit` is the game's own emote, so the addon's command is `/spitlist` (short: `/spl`).
+
+### Names
+
+Forever characters have a **first name and a surname** ("Elroy Jenkins"), and there are no realms to worry about. Always enter **both names** when typing someone in. An entry with only a first name matches only a character with no surname, and the add popup warns you about that. Capital letters don't matter.
 
 ### Who can do what
 
@@ -61,7 +65,7 @@ The addon counts a **kill** when you get honorable-kill credit for a spitlisted 
 
 ## Known limitations
 
-- **Nameplate markers** only appear on nameplates the game shows (friendly ones need **Shift+V**). In dungeons and raids Blizzard locks friendly nameplates, so no addon can mark them there.
+- **Nameplate markers** only appear on nameplates the game shows (friendly ones need **Shift+V**). `/spitlist plates` shows what the addon sees on each visible nameplate. In dungeons and raids Blizzard locks friendly nameplates, so no addon can mark them there.
 
 - **Only members who run the addon** receive the list, add to it and appear on the scoreboard.
 - **Trial and Veteran accounts** can't send addon messages on Forever. They receive the list but can't share their own additions.

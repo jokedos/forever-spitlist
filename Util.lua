@@ -19,7 +19,6 @@ local tconcat, tostring, type = table.concat, tostring, type
 
 Util.MAX_REASON_CHARS = 140
 Util.MAX_NAME_BYTES = 48
-Util.MAX_REALM_BYTES = 48
 Util.HASH_MOD = 2147483647 -- 2^31 - 1, keeps all arithmetic exact in Lua 5.1 doubles
 
 ---------------------------------------------------------------------------
@@ -67,43 +66,32 @@ end
 
 ---------------------------------------------------------------------------
 -- Character names
+--
+-- WoW: Forever has no player-facing realms. A character is identified by a first
+-- name plus an optional surname ("Elroy Jenkins"), unique per region. There are
+-- hidden backend realms, so names from the client may carry a "-BackendRealm"
+-- suffix; it is stripped and never part of the identity.
 ---------------------------------------------------------------------------
 
---- Realm names are stored the way GetNormalizedRealmName() returns them: no spaces or hyphens.
-function Util.NormalizeRealm(realm)
-    if type(realm) ~= "string" then return nil end
-    realm = realm:gsub("[ \t%-]", "")
-    if realm == "" then return nil end
-    return realm
-end
-
---- "gANKmaster" -> "Gankmaster". Only ASCII letters change case (the client's
---- strupper/strlower behave the same way), which is enough for consistent keys.
-function Util.Capitalize(name)
-    local first = strbyte(name, 1)
-    if not first then return name end
-    if first < 0x80 then
-        return strupper(strsub(name, 1, 1)) .. strlower(strsub(name, 2))
+--- "elroy" -> "Elroy". Only the first letter changes, and only if it's ASCII;
+--- keys are lower-cased anyway, so this is purely cosmetic.
+function Util.Capitalize(part)
+    local first = strbyte(part, 1)
+    if first and first >= 97 and first <= 122 then
+        return strupper(strsub(part, 1, 1)) .. strsub(part, 2)
     end
-    local size = (first < 0xE0 and 2) or (first < 0xF0 and 3) or 4
-    return strsub(name, 1, size) .. strlower(strsub(name, size + 1))
+    return part
 end
 
 -- Explicit byte ranges instead of %d/%p/%s: those classes depend on the client's
 -- C locale, and on Windows they can match UTF-8 bytes of letters like "ä".
 local NAME_FORBIDDEN = "[\1-\64\91-\96\123-\127]"   -- ASCII that isn't a letter
-local REALM_FORBIDDEN = "[\1-\32%-|\127]"             -- control, space, hyphen, pipe
 
-function Util.IsValidName(name)
-    return type(name) == "string"
-        and #name >= 2 and #name <= Util.MAX_NAME_BYTES
-        and not name:find(NAME_FORBIDDEN)
-end
-
-function Util.IsValidRealm(realm)
-    return type(realm) == "string"
-        and #realm >= 1 and #realm <= Util.MAX_REALM_BYTES
-        and not realm:find(REALM_FORBIDDEN)
+--- A first name or a surname: letters only (any script), 2..MAX_NAME_BYTES bytes.
+function Util.IsValidNamePart(part)
+    return type(part) == "string"
+        and #part >= 2 and #part <= Util.MAX_NAME_BYTES
+        and not part:find(NAME_FORBIDDEN)
 end
 
 -- Invisible / odd characters that copy-paste can drag along (UTF-8 byte sequences).
@@ -116,8 +104,8 @@ local INVISIBLE = {
 }
 
 --- Cleans a typed or pasted character name: strips UI escape codes (colors, links,
---- textures), invisible characters, brackets and quotes, and spaces around the hyphen.
---- "[|cffc41f3bGank|r] - Doom Howl" -> "Gank-Doom Howl"
+--- textures), invisible characters, brackets and quotes, and spaces around a hyphen.
+--- "[|cffc41f3bElroy|r Jenkins] - Some Realm" -> "Elroy Jenkins-Some Realm"
 function Util.CleanNameInput(s)
     if type(s) ~= "string" then return "" end
     s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
@@ -131,48 +119,61 @@ function Util.CleanNameInput(s)
     return Util.Trim(s)
 end
 
---- Splits "Name-Realm" (or "Name") into a capitalized name and a normalized realm.
-function Util.SplitFullName(full, defaultRealm)
-    if type(full) ~= "string" then return nil end
-    full = Util.Trim(full)
-    local name, realm = full:match("^([^%-]+)%-(.+)$")
-    if not name then
-        name, realm = full, defaultRealm
+--- The one parser for every name the addon sees (typed, pasted, chat/addon senders,
+--- guild roster, kill messages). Returns first, surname (surname may be nil), or nil.
+---   "Elroy" | "Elroy Jenkins" | "elroy jenkins" | "Elroy Jenkins-BackendRealm"
+function Util.ParseCharacter(text)
+    text = Util.CleanNameInput(text)
+    text = text:match("^([^%-]*)") or ""      -- drop a "-BackendRealm" suffix
+    text = Util.Trim(text):gsub(" +", " ")
+    if text == "" then return nil end
+    local first, surname = text:match("^([^ ]+) ([^ ]+)$")
+    if not first then
+        if text:find(" ", 1, true) then return nil end -- more than two words
+        first = text
     end
-    if name == "" then return nil end
-    return Util.Capitalize(name), Util.NormalizeRealm(realm)
+    if not Util.IsValidNamePart(first) then return nil end
+    if surname and not Util.IsValidNamePart(surname) then return nil end
+    return Util.Capitalize(first), surname and Util.Capitalize(surname) or nil
 end
 
-function Util.FullName(name, realm)
-    return name .. "-" .. realm
+--- Case-insensitive identity key: "elroy jenkins", or "elroy" without a surname.
+function Util.CharacterKey(first, surname)
+    if surname then return strlower(first .. " " .. surname) end
+    return strlower(first)
 end
 
---- Case-insensitive lookup key for a character.
-function Util.Key(name, realm)
-    return strlower(name .. "-" .. realm)
+function Util.DisplayName(first, surname)
+    if surname then return first .. " " .. surname end
+    return first
 end
 
-function Util.KeyFromFull(full, defaultRealm)
-    local name, realm = Util.SplitFullName(full, defaultRealm)
-    if name and realm then
-        return Util.Key(name, realm)
-    end
+function Util.KeyFromText(text)
+    local first, surname = Util.ParseCharacter(text)
+    if first then return Util.CharacterKey(first, surname) end
 end
 
-function Util.IsValidFullName(full)
-    if type(full) ~= "string" then return false end
-    local name, realm = full:match("^([^%-]+)%-(.+)$")
-    return Util.IsValidName(name) and Util.IsValidRealm(realm)
+--- Is `text` a usable character name (used to validate actor names from peers)?
+function Util.IsValidCharacter(text)
+    return Util.ParseCharacter(text) ~= nil
 end
 
-function Util.SameName(a, b)
-    return type(a) == "string" and type(b) == "string" and strlower(a) == strlower(b)
+--- Lenient "same person" check for comparing a message sender with a name inside
+--- the message: chat/addon senders may omit the surname, so when either side has
+--- no surname, matching first names are enough. Never used to match list entries.
+function Util.SameCharacter(a, b)
+    local af, as = Util.ParseCharacter(a)
+    local bf, bs = Util.ParseCharacter(b)
+    if not af or not bf then return false end
+    if strlower(af) ~= strlower(bf) then return false end
+    return as == nil or bs == nil or strlower(as) == strlower(bs)
 end
 
---- "Gankmaster-Realm" -> "Gankmaster"
-function Util.ShortName(full)
-    if type(full) ~= "string" then return "?" end
-    return full:match("^([^%-]+)") or full
+--- Clean display form of any name string ("Elroy Jenkins-Realm" -> "Elroy Jenkins").
+function Util.ShortName(text)
+    local first, surname = Util.ParseCharacter(text)
+    if first then return Util.DisplayName(first, surname) end
+    return type(text) == "string" and text or "?"
 end
 
 ---------------------------------------------------------------------------
@@ -191,7 +192,7 @@ local SEP = "\031"
 
 function Util.EntrySig(e)
     return tconcat({
-        e.key, e.name, e.realm, e.class or "", e.reason or "",
+        e.key, e.first, e.surname or "", e.class or "", e.reason or "",
         e.addedBy or "", tostring(e.addedAt or 0),
         e.updatedBy or "", tostring(e.updatedAt or 0),
         e.deleted and "1" or "0",
@@ -229,5 +230,6 @@ function Util.CompareVersions(x, y)
 end
 
 function Util.KillId(killer, at, victimKey)
-    return strlower(killer) .. ":" .. strformat("%d", at) .. ":" .. victimKey
+    local killerKey = Util.KeyFromText(killer) or strlower(killer)
+    return killerKey .. ":" .. strformat("%d", at) .. ":" .. victimKey
 end

@@ -2,7 +2,7 @@
 -- DoEmote does not need a hardware event, so it can run from an event handler.
 
 local _, ns = ...
-local Util, Data = ns.Util, ns.Data
+local Data = ns.Data
 
 local AutoSpit = {}
 ns.AutoSpit = AutoSpit
@@ -26,11 +26,9 @@ function AutoSpit:TrySpit(unit)
     if not settings.autoSpit or not Data.store then return end
     if not ns.SafeBool(UnitExists(unit)) or not ns.SafeBool(UnitIsPlayer(unit)) then return end
 
-    local name, realm = UnitName(unit)
-    name, realm = ns.SafeString(name), ns.SafeString(realm)
-    if not name then return end
-    realm = Util.NormalizeRealm(realm)
-    local entry = Data:IsListed(name, realm or ns.playerRealm)
+    local first, surname = ns:UnitIdentity(unit)
+    if not first then return end
+    local entry = Data:IsListed(first, surname)
     if not entry then return end
 
     local now = GetServerTime()
@@ -38,8 +36,8 @@ function AutoSpit:TrySpit(unit)
     if cd[entry.key] and now - cd[entry.key] < (settings.spitCooldown or 300) then return end
     cd[entry.key] = now
 
-    -- emotes take a name; cross-realm players need "Name-Realm"
-    emote("SPIT", realm and Util.FullName(name, realm) or name)
+    -- emotes take a character name: pass exactly what the client calls this unit
+    emote("SPIT", ns.SafeString((UnitName(unit))) or first)
 end
 
 function AutoSpit:Prune()

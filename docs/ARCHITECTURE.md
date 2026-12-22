@@ -43,21 +43,21 @@ Modules talk through **internal callbacks** (`ns:On` / `ns:Fire`): `STORE_READY`
 
 ```lua
 SpitlistDB = {                          -- account-wide (SavedVariables)
-  version = 1,
+  version = 2,                          -- 2 = first name + surname identity (v1 data was dropped)
   settings = { ... },                   -- see ns.DEFAULTS in Init.lua
   guilds = {
-    ["GuildName-Realm"] = {             -- one list per guild ("__noguild" when guildless)
+    ["Community Frog"] = {              -- one list per guild name ("__noguild" when guildless)
       entries = {
-        ["gankmaster-realm"] = {        -- key: lower("Name-Realm")
-          key, name, realm, class?,     -- class = class file name, e.g. "ROGUE"
+        ["elroy jenkins"] = {           -- key: Util.CharacterKey(first, surname), lower-case
+          key, first, surname?, class?, -- surname optional; class = class file name, e.g. "ROGUE"
           reason,                       -- sanitized, max 140 characters
-          addedBy, addedAt,             -- "Name-Realm", GetServerTime()
+          addedBy, addedAt,             -- "First Surname", GetServerTime()
           updatedBy, updatedAt,         -- last writer
           deleted,                      -- tombstone; never purged
         },
       },
       kills = {
-        ["alice-realm:1766300123:gankmaster-realm"] = {   -- id = lower(killer):at:victimKey
+        ["alice ashwood:1766300123:elroy jenkins"] = {   -- id = killerKey:at:victimKey
           id, killer, victim, victimName, at, kb, claimed, zone?,
         },
       },
@@ -67,6 +67,15 @@ SpitlistDB = {                          -- account-wide (SavedVariables)
 SpitlistCharDB = { spitCooldowns = { [key] = time } }   -- per character
 ```
 
+## Player identity
+
+WoW: Forever has no player-facing realms. Characters are named **first name + optional surname** and are unique per region. Hidden backend realms exist, so names from the client may carry a `-BackendRealm` suffix.
+
+- **One parser:** `Util.ParseCharacter(text)` reads every name the addon sees: typed, pasted, sender names, roster, kill messages. It cleans pasted junk, drops a `-Suffix`, splits on the space, and validates both parts. Letters only, in any script.
+- **Units:** `ns:UnitIdentity(unit)` turns `UnitName(unit)` into first + surname. On Forever the second return value is the **surname**, not the realm; a second value that isn't a valid name part (a backend realm with digits, say) is ignored.
+- **List matching is exact:** `Data:IsListed(first, surname)` looks up `CharacterKey(first, surname)`. A surname-less entry only matches surname-less characters.
+- **Message senders are compared leniently:** `Util.SameCharacter` treats "Elroy" and "Elroy Jenkins" as the same sender, because addon-message and whisper senders may omit the surname. It's used only for impersonation and self checks, never for list matching. Known limitation: if senders do omit surnames, two guild members with the same first name are indistinguishable as senders. `/spitlist debug` logs the raw sender names so this can be verified.
+
 **Merging entries: last writer wins.** The record with the higher `updatedAt` wins. Ties are broken by `updatedBy`, then by the full record signature. This order is deterministic, so every client ends up with the same record whatever order the updates arrive in (`Data.IsNewer`; tested in `tests/data_spec.lua`).
 
 - **Removals** leave a tombstone (`deleted = true`) so they sync too. Tombstones are kept forever: if they were purged, a member who was offline for months would sync the entry back.
@@ -74,7 +83,7 @@ SpitlistCharDB = { spitCooldowns = { [key] = time } }   -- per character
 - **Kills** are an append-only set keyed by `id`. Merging is a union. The only update is upgrading `kb` to `true` when the killing blow is learned later. The scoreboard is computed from the log, never stored.
 
 **Validation.** Everything from the network passes `Data.ValidateEntry` / `Data.ValidateKill`:
-- Names, realms and types are checked, and the key/id must match the content.
+- Names (first name, surname, actors) and types are checked, and the key/id must match the content.
 - Timestamps may be at most 5 minutes in the future, so nobody can make an entry "undeletable".
 - Reasons are re-sanitized: `|` escape codes and control characters are removed, and the length is capped.
 
@@ -105,7 +114,7 @@ Every message carries `t` (type) and `p` (protocol version, `ns.PROTOCOL`).
 | Type | Channel | Fields | Meaning |
 |---|---|---|---|
 | `HELLO` | GUILD | `v`, `h` | "I'm here, here are my digests." Sent 10 s after login (once the roster is known) and on `/spitlist sync`; at most every 30 s. |
-| `HI` | WHISPER | `v`, `h` | "My data differs from yours." Sent after a random 1–6 s delay. |
+| `HI` | WHISPER (to the raw sender name) | `v`, `h` | "My data differs from yours." Sent after a random 1–6 s delay. |
 | `SYNCING` | GUILD | `peer` | "I'm syncing with `peer`." Everyone else cancels their pending `HI`, so only one guild mate answers. |
 | `SYNC` | WHISPER | `eb`, `kb`, `e`, `k`, `reply` | The records in the differing buckets. With `reply = true` the receiver answers with its own records for the same buckets. |
 | `ENTRY` | GUILD | `e` | Live add, update or removal |

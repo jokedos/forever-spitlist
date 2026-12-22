@@ -11,26 +11,34 @@ local Util = ns.Util
 local Permissions = {}
 ns.Permissions = Permissions
 
-local roster = {}      -- [lower "Name-Realm"] = rankIndex
+local roster = {}      -- [Util.CharacterKey] = rankIndex
+local byFirst = {}     -- [lower first name] = { count, rank } for names that arrive without a surname
 local rosterLoaded = false
 
 function Permissions:Refresh()
     if not IsInGuild() then
-        roster, rosterLoaded = {}, false
+        roster, byFirst, rosterLoaded = {}, {}, false
         return
     end
     local count = GetNumGuildMembers()
     if not count or count == 0 then return end
-    local fresh = {}
+    local fresh, firsts = {}, {}
     for i = 1, count do
         local name, _, rankIndex = GetGuildRosterInfo(i)
         name = ns.SafeString(name)
         if name and type(rankIndex) == "number" and not ns.IsSecret(rankIndex) then
-            local key = Util.KeyFromFull(name, ns.playerRealm)
-            if key then fresh[key] = rankIndex end
+            if i <= 3 then ns:Debug("roster name #%d: %q", i, name) end
+            local first, surname = Util.ParseCharacter(name)
+            if first then
+                fresh[Util.CharacterKey(first, surname)] = rankIndex
+                local f = Util.Lower(first)
+                local slot = firsts[f] or { count = 0 }
+                slot.count, slot.rank = slot.count + 1, rankIndex
+                firsts[f] = slot
+            end
         end
     end
-    roster = fresh
+    roster, byFirst = fresh, firsts
     if not rosterLoaded then
         rosterLoaded = true
         ns:Fire("ROSTER_READY")
@@ -41,14 +49,22 @@ function Permissions:IsLoaded()
     return rosterLoaded
 end
 
-function Permissions:RankOf(fullName)
-    local key = Util.KeyFromFull(fullName, ns.playerRealm)
-    if not key then return nil end
+--- Guild rank index of a character, or nil if not found. A name without a surname
+--- (as chat/addon senders may report it) matches when exactly one member has that first name.
+function Permissions:RankOf(name)
+    local first, surname = Util.ParseCharacter(name)
+    if not first then return nil end
+    local key = Util.CharacterKey(first, surname)
     if ns.playerKey and key == ns.playerKey then
         local _, _, rankIndex = GetGuildInfo("player")
         if type(rankIndex) == "number" and not ns.IsSecret(rankIndex) then return rankIndex end
     end
-    return roster[key]
+    if roster[key] then return roster[key] end
+    if not surname then
+        local slot = byFirst[Util.Lower(first)]
+        if slot and slot.count == 1 then return slot.rank end
+    end
+    return nil
 end
 
 function Permissions:IsGuildMember(fullName)
@@ -64,10 +80,11 @@ end
 --- Actors we can't find in the roster (left the guild, roster not loaded) are
 --- accepted: we can't verify them, and rejecting would block convergence.
 function Permissions.CanModify(actor, existing)
-    if existing and Util.SameName(actor, existing.addedBy) then return true end
+    local actorKey = Util.KeyFromText(actor)
+    if existing and actorKey and actorKey == Util.KeyFromText(existing.addedBy) then return true end
     local rank = Permissions:RankOf(actor)
     if rank == nil then
-        return not Util.SameName(actor, ns.playerFull) -- unknown peers yes, ourselves only if officer/adder
+        return actorKey ~= ns.playerKey -- unknown peers yes, ourselves only if officer/adder
     end
     return rank <= ns.OFFICER_MAX_RANK
 end

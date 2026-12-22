@@ -10,10 +10,9 @@ local function addLine(tooltip, unit)
     if not ns:Settings().tooltip or not Data.store then return end
     unit = ns.SafeString(unit)
     if not unit or not ns.SafeBool(UnitIsPlayer(unit)) then return end
-    local name, realm = UnitName(unit)
-    name, realm = ns.SafeString(name), ns.SafeString(realm)
-    if not name then return end
-    local entry = Data:IsListed(name, Util.NormalizeRealm(realm) or ns.playerRealm)
+    local first, surname = ns:UnitIdentity(unit)
+    if not first then return end
+    local entry = Data:IsListed(first, surname)
     if not entry then return end
     tooltip:AddLine(string.format(L["Spitlist: %s"], entry.reason), 1, 0.25, 0.25, true)
     tooltip:AddLine(string.format(L["added by %s"], Util.ShortName(entry.addedBy)), 0.7, 0.7, 0.7)

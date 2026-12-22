@@ -8,8 +8,8 @@ _G.Spitlist = ns
 
 ns.name = ADDON_NAME
 ns.PREFIX = "SPITLIST"          -- addon message prefix (max 16 chars)
-ns.PROTOCOL = 1                 -- bump when the wire format changes incompatibly
-ns.MIN_PROTOCOL = 1             -- oldest protocol we still understand
+ns.PROTOCOL = 2                 -- bump when the wire format changes incompatibly
+ns.MIN_PROTOCOL = 2             -- oldest protocol we still understand (2 = first name + surname identity)
 ns.OFFICER_MAX_RANK = 1         -- guild rank index <= this may edit/remove anyone's entries (0 = GM)
 ns.RELEASES_URL = "https://github.com/jokedos/forever-spitlist/releases" -- shown in update notices
 

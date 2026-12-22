@@ -14,7 +14,7 @@ local function showRowMenu(row)
     local entry = row.spitEntry
     if not entry or not MenuUtil then return end
     MenuUtil.CreateContextMenu(row, function(_, root)
-        root:CreateTitle(Util.FullName(entry.name, entry.realm))
+        root:CreateTitle(Util.DisplayName(entry.first, entry.surname))
         if ns.Permissions:CanLocalModify(entry) then
             root:CreateButton(L["Edit reason…"], function() ns.Dialogs:ShowEdit(entry) end)
             root:CreateButton(L["Remove from Spitlist"], function() ns.Dialogs:ShowRemove(entry) end)
@@ -26,7 +26,7 @@ end
 local function initRow(row, item)
     local e = item.entry
     row.spitEntry = e
-    row.Col1:SetText(ns.Notify.ColoredName(Util.FullName(e.name, e.realm), e.class))
+    row.Col1:SetText(ns.Notify.ColoredName(Util.DisplayName(e.first, e.surname), e.class))
     row.Col2:SetText(e.reason)
     row.Col2:SetTextColor(Theme.RGB("belly"))
     row.Col3:SetText(Util.ShortName(e.addedBy))
@@ -41,7 +41,7 @@ local function initRow(row, item)
     end)
     row:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(Util.FullName(e.name, e.realm), Theme.RGB("lily"))
+        GameTooltip:AddLine(Util.DisplayName(e.first, e.surname), Theme.RGB("lily"))
         GameTooltip:AddLine(e.reason, 1, 1, 1, true)
         GameTooltip:AddLine(string.format(L["Added by %s on %s"], Util.ShortName(e.addedBy), formatDate(e.addedAt)), 0.7, 0.7, 0.7)
         if e.updatedAt ~= e.addedAt then

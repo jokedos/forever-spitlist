@@ -3,7 +3,7 @@
 local ADDON_NAME, ns = ...
 local Util, Data, L = ns.Util, ns.Data, ns.L
 
-local DB_VERSION = 1
+local DB_VERSION = 2
 local HELLO_DELAY = 10       -- seconds after the roster is known
 local HELLO_FALLBACK = 30    -- send HELLO even if the roster never arrives
 local CHAMPION_DELAY = 25    -- after login: give the sync a moment, then announce the frog of the day
@@ -13,7 +13,12 @@ local CHAMPION_DELAY = 25    -- after login: give the sync a moment, then announ
 ---------------------------------------------------------------------------
 
 local function migrate(db)
-    -- future schema changes go here, keyed on db.version
+    -- v2: players are identified by first name + surname instead of Name-Realm.
+    -- Clean break (agreed): old test data is dropped rather than converted.
+    if db.version < 2 then
+        db.guilds = {}
+        ns.migrationNotice = true
+    end
     db.version = DB_VERSION
 end
 
@@ -47,12 +52,9 @@ end
 --- Returns the guild key, false while guild info is still loading, nil when guildless.
 local function currentGuildKey()
     if not IsInGuild() then return nil end
-    local guildName, _, _, guildRealm = GetGuildInfo("player")
-    guildName = ns.SafeString(guildName)
+    local guildName = ns.SafeString((GetGuildInfo("player")))
     if not guildName then return false end
-    local realm = Util.NormalizeRealm(ns.SafeString(guildRealm)) or ns.playerRealm
-    if not realm then return false end -- own realm not known yet; retry later
-    return guildName .. "-" .. realm
+    return guildName -- Forever guilds span the region; the backend realm is irrelevant
 end
 
 local function resolveGuild()
@@ -84,34 +86,44 @@ local function printHelp()
     ns:Print(L["Commands:"])
     local lines = {
         "/spitlist — " .. L["open or close the window"],
-        "/spitlist add <name> [reason] — " .. L["add a player"],
+        "/spitlist add <first surname>[: reason] — " .. L["add a player, e.g. /spl add Elroy Jenkins: ninja looter"],
         "/spitlist remove <name> — " .. L["remove a player"],
         "/spitlist check <name> — " .. L["show why a player is listed"],
         "/spitlist claim <name> — " .. L["claim a kill you made"],
         "/spitlist top — " .. L["show the scoreboard"],
         "/spitlist today — " .. L["show the frog of the day"],
         "/spitlist sync — " .. L["sync with guild mates now"],
+        "/spitlist plates — " .. L["check what the nameplate markers see"],
         "/spitlist config — " .. L["open settings"],
     }
     for _, line in ipairs(lines) do DEFAULT_CHAT_FRAME:AddMessage("   " .. line) end
 end
 
 local function keyFromArg(arg)
-    local name, realm = ns:ResolveName(arg or "")
-    if name and realm then return Util.Key(name, realm), name end
+    local first, surname = ns:ResolveName(arg or "")
+    if first then return Util.CharacterKey(first, surname), Util.DisplayName(first, surname) end
+end
+
+local function displayOf(entry)
+    return Util.DisplayName(entry.first, entry.surname)
 end
 
 local commands = {}
 
+--- /spitlist add Elroy Jenkins: reason   (no colon: opens the reason popup)
 function commands.add(rest)
-    local target, reason = rest:match("^([^ ]+) *(.-)$")
-    if not target then return ns.Dialogs:ShowAddByName() end
-    local name, realm = ns:ResolveName(target)
-    if not name or not realm then return ns:Print(L["That isn't a valid character name."]) end
+    if rest == "" then return ns.Dialogs:ShowAddByName() end
+    local target, reason = rest:match("^([^:]+):(.*)$")
+    target, reason = Util.Trim(target or rest), Util.Trim(reason or "")
+    local first, surname = ns:ResolveName(target)
+    if not first then
+        return ns:Print(string.format(
+            L["\"%s\" isn't a valid character name. Use the first name and surname, e.g. Elroy Jenkins."], target))
+    end
     if reason == "" then
-        ns.Dialogs:ShowAdd(name, realm)
+        ns.Dialogs:ShowAdd(first, surname)
     else
-        ns:AddPlayer(name, realm, reason)
+        ns:AddPlayer(first, surname, reason)
     end
 end
 
@@ -126,7 +138,7 @@ function commands.check(rest)
     local key, name = keyFromArg(rest)
     local entry = key and Data:GetEntry(key)
     if not entry then return ns:Print(string.format(L["%s is not on the Spitlist."], name or rest)) end
-    ns:Print(string.format(L["%s: \"%s\" (added by %s on %s)"], entry.name, entry.reason,
+    ns:Print(string.format(L["%s: \"%s\" (added by %s on %s)"], displayOf(entry), entry.reason,
         Util.ShortName(entry.addedBy), date("%Y-%m-%d", entry.addedAt)))
 end
 
@@ -160,17 +172,19 @@ function commands.debug()
     if not ns.debug then return end
     local _, _, _, interface = GetBuildInfo()
     ns:Debug("interface=%s version=%s", tostring(interface), tostring(ns.version))
-    ns:Debug("realm APIs: GetNormalizedRealmName=%q GetRealmName=%q UnitFullName=%q",
-        tostring(GetNormalizedRealmName and GetNormalizedRealmName()), tostring(GetRealmName and GetRealmName()),
-        tostring(UnitFullName and select(2, UnitFullName("player"))))
-    ns:Debug("player=%s realm=%s (from %s) guildKey=%s store=%s roster=%s",
-        tostring(ns.playerFull), tostring(ns.playerRealm), tostring(ns.realmSource), tostring(ns.guildKey),
+    local first, second = UnitName("player")
+    ns:Debug("UnitName(player)=%q, %q  GetNormalizedRealmName=%q",
+        tostring(first), tostring(second), tostring(GetNormalizedRealmName and GetNormalizedRealmName()))
+    ns:Debug("player=%s key=%s guildKey=%s store=%s roster=%s",
+        tostring(ns.playerFull), tostring(ns.playerKey), tostring(ns.guildKey),
         tostring(Data.store ~= nil), tostring(ns.Permissions:IsLoaded()))
     ns:Debug("Menu.ModifyMenu=%s TooltipDataProcessor=%s C_EncodingUtil=%s PerformEmote=%s",
         tostring(Menu and Menu.ModifyMenu ~= nil), tostring(TooltipDataProcessor ~= nil),
         tostring(C_EncodingUtil ~= nil), tostring(C_ChatInfo and C_ChatInfo.PerformEmote ~= nil))
     ns:Debug("Now right-click a player's portrait; each menu that opens is logged here.")
 end
+
+function commands.plates() ns.Nameplates:Diagnose() end
 
 function commands.config() ns.SettingsPanel:Open() end
 commands.settings = commands.config
@@ -225,7 +239,7 @@ ns:RegisterEvent("ADDON_LOADED", function(_, loaded)
 end)
 
 ns:RegisterEvent("PLAYER_LOGIN", function()
-    ns:GetPlayerRealm() -- sets playerRealm/playerFull/playerKey; retried later if the realm isn't known yet
+    ns:LoadPlayerIdentity() -- first name + surname; retried on PLAYER_ENTERING_WORLD if not ready
 
     ns.Permissions:Init()
     ns.Comm:Init()
@@ -240,13 +254,16 @@ ns:RegisterEvent("PLAYER_LOGIN", function()
     ns.SettingsPanel:Init()
 
     ns:On("ROSTER_READY", function() if ns.guildKey then scheduleHello() end end)
-    resolveGuild()
+    if ns.playerFull then resolveGuild() end
     C_Timer.After(CHAMPION_DELAY, function() ns.Notify:DailyChampion() end)
+    if ns.migrationNotice then
+        ns:Print(L["Updated for Forever names (first name + surname). The old test list was cleared; "
+            .. "ask a guild mate with v0.5+ to /spitlist sync."])
+    end
 end)
 
 ns:RegisterEvent("PLAYER_ENTERING_WORLD", function()
-    ns.worldEntered = true
-    if not ns.playerRealm and ns:GetPlayerRealm() then resolveGuild() end
+    if not ns.playerFull and ns:LoadPlayerIdentity() then resolveGuild() end
 end)
 ns:RegisterEvent("PLAYER_GUILD_UPDATE", function() if ns.playerFull then resolveGuild() end end)
 ns:RegisterEvent("GUILD_ROSTER_UPDATE", function() if ns.playerFull then resolveGuild() end end)

@@ -1,7 +1,7 @@
 local helpers = require("tests.helpers")
 
 local NOW = 1766300000
-local ALICE, BOB, OFFICER = "Alice-Realm", "Bob-Realm", "Olga-Realm"
+local ALICE, BOB, OFFICER = "Alice Ashwood", "Bob Bramble", "Olga Oak"
 
 -- Permission rule used in most tests: adder or Olga (officer) may modify.
 local function rule(actor, existing)
@@ -16,49 +16,60 @@ describe("Data entries", function()
     end)
 
     it("adds and finds a player case-insensitively", function()
-        local e = Data:Add("Gankmaster", "Realm", "ninja looted", ALICE, NOW, "ROGUE")
+        local e = Data:Add("Gankmaster", "Vile", "ninja looted", ALICE, NOW, "ROGUE")
         assert.is_not_nil(e)
-        assert.are.equal("gankmaster-realm", e.key)
-        assert.are.equal(e, Data:IsListed("GANKMASTER", "realm") and Data:GetEntry("gankmaster-realm"))
+        assert.are.equal("gankmaster vile", e.key)
+        assert.are.equal(e, Data:IsListed("GANKMASTER", "vile"))
         assert.are.equal(1, Data:Count())
     end)
 
+    it("matches exactly: a surname-less entry doesn't match a character with a surname", function()
+        Data:Add("Elroy", nil, "typed without surname", ALICE, NOW)
+        assert.is_not_nil(Data:IsListed("Elroy", nil))
+        assert.is_nil(Data:IsListed("Elroy", "Jenkins"))
+        Data:Add("Elroy", "Jenkins", "the real one", ALICE, NOW)
+        assert.are.equal("the real one", Data:IsListed("Elroy", "Jenkins").reason)
+        assert.are.equal(2, Data:Count())
+    end)
+
     it("rejects duplicates, empty reasons and bad names", function()
-        Data:Add("Gankmaster", "Realm", "x", ALICE, NOW)
-        local _, err = Data:Add("Gankmaster", "Realm", "again", BOB, NOW)
+        Data:Add("Gankmaster", "Vile", "x", ALICE, NOW)
+        local _, err = Data:Add("Gankmaster", "Vile", "again", BOB, NOW)
         assert.are.equal("exists", err)
-        _, err = Data:Add("Other", "Realm", "   ", ALICE, NOW)
+        _, err = Data:Add("Other", nil, "   ", ALICE, NOW)
         assert.are.equal("no-reason", err)
         _, err = Data:Add("Bad Name", "Realm", "x", ALICE, NOW)
+        assert.are.equal("invalid-name", err)
+        _, err = Data:Add("Fine", "Bad1", "x", ALICE, NOW)
         assert.are.equal("invalid-name", err)
     end)
 
     it("sanitizes reasons", function()
-        local e = Data:Add("Gankmaster", "Realm", "|Hitem:1|h[evil]|h link", ALICE, NOW)
+        local e = Data:Add("Gankmaster", "Vile", "|Hitem:1|h[evil]|h link", ALICE, NOW)
         assert.is_nil(e.reason:find("|", 1, true))
     end)
 
     it("lets the adder and officers remove, but not others", function()
-        Data:Add("Gankmaster", "Realm", "x", ALICE, NOW)
-        local _, err = Data:Remove("gankmaster-realm", BOB, NOW + 1)
+        Data:Add("Gankmaster", "Vile", "x", ALICE, NOW)
+        local _, err = Data:Remove("gankmaster vile", BOB, NOW + 1)
         assert.are.equal("denied", err)
-        assert.is_not_nil(Data:Remove("gankmaster-realm", OFFICER, NOW + 1))
-        assert.is_nil(Data:GetEntry("gankmaster-realm"))
-        assert.is_true(Data.store.entries["gankmaster-realm"].deleted) -- tombstone kept
+        assert.is_not_nil(Data:Remove("gankmaster vile", OFFICER, NOW + 1))
+        assert.is_nil(Data:GetEntry("gankmaster vile"))
+        assert.is_true(Data.store.entries["gankmaster vile"].deleted) -- tombstone kept
     end)
 
     it("allows re-adding after removal, newer than the tombstone", function()
-        Data:Add("Gankmaster", "Realm", "x", ALICE, NOW)
-        Data:Remove("gankmaster-realm", ALICE, NOW + 10)
-        local e = Data:Add("Gankmaster", "Realm", "back again", BOB, NOW + 5) -- clock behind the tombstone
+        Data:Add("Gankmaster", "Vile", "x", ALICE, NOW)
+        Data:Remove("gankmaster vile", ALICE, NOW + 10)
+        local e = Data:Add("Gankmaster", "Vile", "back again", BOB, NOW + 5) -- clock behind the tombstone
         assert.is_not_nil(e)
         assert.are.equal(NOW + 11, e.updatedAt)
         assert.are.equal(BOB, e.addedBy)
     end)
 
     it("updates the reason with a newer timestamp", function()
-        Data:Add("Gankmaster", "Realm", "x", ALICE, NOW)
-        local e = Data:UpdateReason("gankmaster-realm", "worse", ALICE, NOW)
+        Data:Add("Gankmaster", "Vile", "x", ALICE, NOW)
+        local e = Data:UpdateReason("gankmaster vile", "worse", ALICE, NOW)
         assert.are.equal("worse", e.reason)
         assert.are.equal(NOW + 1, e.updatedAt)
     end)
@@ -73,7 +84,7 @@ describe("Data merge (sync)", function()
 
     local function entry(overrides)
         local e = {
-            key = "gankmaster-realm", name = "Gankmaster", realm = "Realm", reason = "ganked lowbies",
+            key = "gankmaster vile", first = "Gankmaster", surname = "Vile", reason = "ganked lowbies",
             addedBy = ALICE, addedAt = NOW, updatedBy = ALICE, updatedAt = NOW, deleted = false,
         }
         for k, v in pairs(overrides or {}) do e[k] = v end
@@ -95,7 +106,10 @@ describe("Data merge (sync)", function()
     it("rejects malformed and far-future records", function()
         assert.is_nil(Data:MergeEntry(entry({ key = "someone-else" }), NOW))
         assert.is_nil(Data:MergeEntry(entry({ updatedAt = NOW + 100000 }), NOW))
-        assert.is_nil(Data:MergeEntry(entry({ addedBy = "nope" }), NOW))
+        assert.is_nil(Data:MergeEntry(entry({ addedBy = "not a real name" }), NOW))
+        assert.is_nil(Data:MergeEntry(entry({ updatedBy = "B0b" }), NOW))
+        assert.is_nil(Data:MergeEntry(entry({ surname = "V1le" }), NOW))
+        assert.is_nil(Data:MergeEntry(entry({ surname = "Other" }), NOW)) -- key no longer matches
         assert.is_nil(Data:MergeEntry(entry({ class = "rogue" }), NOW))
         assert.is_nil(Data:MergeEntry("not a table", NOW))
     end)
@@ -130,7 +144,7 @@ describe("Data kills and scoreboard", function()
     end)
 
     it("records kills once and upgrades to a killing blow", function()
-        local k = Data.BuildKill(ALICE, "Gankmaster", "Realm", NOW, false, false, "Duskwood")
+        local k = Data.BuildKill(ALICE, "Gankmaster", "Vile", NOW, false, false, "Duskwood")
         assert.are.equal("new", (Data:MergeKill(helpers.wire(k), NOW)))
         assert.is_nil((Data:MergeKill(helpers.wire(k), NOW)))
         k.kb = true
@@ -139,33 +153,33 @@ describe("Data kills and scoreboard", function()
     end)
 
     it("rejects kills whose id doesn't match their content", function()
-        local k = Data.BuildKill(ALICE, "Gankmaster", "Realm", NOW, true)
+        local k = Data.BuildKill(ALICE, "Gankmaster", "Vile", NOW, true)
         k.killer = BOB -- forged credit
         assert.is_nil((Data:MergeKill(k, NOW)))
     end)
 
     it("ranks members by kills, then killing blows", function()
-        Data:MergeKill(Data.BuildKill(ALICE, "Gankmaster", "Realm", NOW, false), NOW + 100)
-        Data:MergeKill(Data.BuildKill(ALICE, "Other", "Realm", NOW + 1, false), NOW + 100)
-        Data:MergeKill(Data.BuildKill(BOB, "Gankmaster", "Realm", NOW + 2, true), NOW + 100)
-        Data:MergeKill(Data.BuildKill(BOB, "Other", "Realm", NOW + 3, true, true), NOW + 100)
-        Data:MergeKill(Data.BuildKill(OFFICER, "Other", "Realm", NOW + 4, true), NOW + 100)
+        Data:MergeKill(Data.BuildKill(ALICE, "Gankmaster", "Vile", NOW, false), NOW + 100)
+        Data:MergeKill(Data.BuildKill(ALICE, "Other", nil, NOW + 1, false), NOW + 100)
+        Data:MergeKill(Data.BuildKill(BOB, "Gankmaster", "Vile", NOW + 2, true), NOW + 100)
+        Data:MergeKill(Data.BuildKill(BOB, "Other", nil, NOW + 3, true, true), NOW + 100)
+        Data:MergeKill(Data.BuildKill(OFFICER, "Other", nil, NOW + 4, true), NOW + 100)
         local rows = Data:Scoreboard()
         assert.are.equal(BOB, rows[1].killer)
         assert.are.equal(2, rows[1].kills)
         assert.are.equal(2, rows[1].killingBlows)
         assert.are.equal(1, rows[1].claimed)
-        assert.are.equal("Other-Realm", rows[1].lastVictim)
+        assert.are.equal("Other", rows[1].lastVictim)
         assert.are.equal(ALICE, rows[2].killer)
         assert.are.equal(OFFICER, rows[3].killer)
-        assert.are.equal(3, Data:KillCountsByVictim()["other-realm"])
-        assert.are.equal(2, Data:KillTotalFor("bob-realm"))
+        assert.are.equal(3, Data:KillCountsByVictim()["other"])
+        assert.are.equal(2, Data:KillTotalFor("bob bramble"))
     end)
 
     it("limits the scoreboard to recent kills (frog of the day)", function()
-        Data:MergeKill(Data.BuildKill(ALICE, "Gankmaster", "Realm", NOW - 90000, true), NOW)
-        Data:MergeKill(Data.BuildKill(ALICE, "Other", "Realm", NOW - 80000, true), NOW)
-        Data:MergeKill(Data.BuildKill(BOB, "Gankmaster", "Realm", NOW - 3600, false), NOW)
+        Data:MergeKill(Data.BuildKill(ALICE, "Gankmaster", "Vile", NOW - 90000, true), NOW)
+        Data:MergeKill(Data.BuildKill(ALICE, "Other", nil, NOW - 80000, true), NOW)
+        Data:MergeKill(Data.BuildKill(BOB, "Gankmaster", "Vile", NOW - 3600, false), NOW)
         local today = Data:Scoreboard(NOW - 86400)
         assert.are.equal(2, #today)
         assert.are.equal(1, today[1].kills) -- Alice's 25h-old kill no longer counts
@@ -180,7 +194,7 @@ describe("Data bucket sync", function()
         local b = helpers.newData()
         for i, name in ipairs({ "Aaa", "Bbb", "Ccc", "Ddd", "Eee" }) do
             a:Add(name, "Realm", "reason " .. i, ALICE, NOW + i)
-            b:MergeEntry(helpers.wire(a.store.entries[name:lower() .. "-realm"]), NOW + 10)
+            b:MergeEntry(helpers.wire(a.store.entries[name:lower() .. " realm"]), NOW + 10)
         end
         a:Add("Onlya", "Realm", "a only", ALICE, NOW + 20)
         b:Add("Onlyb", "Realm", "b only", BOB, NOW + 21)

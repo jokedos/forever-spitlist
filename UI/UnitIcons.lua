@@ -19,30 +19,29 @@ local function portraitOf(unitFrame)
     return (container and container.Portrait) or unitFrame.portrait or unitFrame
 end
 
---- Who is shown in `unit`? Returns name, realm, class, or nil if not a usable other player.
+--- Who is shown in `unit`? Returns first, surname, class, or nil if not a usable other player.
 local function playerIn(unit)
     if not ns.SafeBool(UnitExists(unit)) then return nil end
     if ns.SafeBool(UnitIsPlayer(unit)) == false then return nil end -- secret = unknown: allow
     if ns.SafeBool(UnitIsUnit(unit, "player")) == true then return nil end
-    local name, realm = UnitName(unit)
-    name, realm = ns.SafeString(name), ns.SafeString(realm)
-    if not name or not Util.IsValidName(name) then return nil end
-    realm = Util.NormalizeRealm(realm) or ns:GetPlayerRealm()
-    if not realm then return nil end
+    local first, surname = ns:UnitIdentity(unit)
+    if not first then return nil end
     local _, classFile = UnitClass(unit)
-    return name, realm, ns.SafeString(classFile)
+    return first, surname, ns.SafeString(classFile)
 end
 
 local function showTooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     if self.entry then
-        GameTooltip:AddLine(string.format(L["Spitlist: %s"], self.entry.name), Theme.RGB("tongue"))
+        GameTooltip:AddLine(string.format(L["Spitlist: %s"],
+            Util.DisplayName(self.entry.first, self.entry.surname)), Theme.RGB("tongue"))
         GameTooltip:AddLine(self.entry.reason, 1, 1, 1, true)
         GameTooltip:AddLine(string.format(L["added by %s"], Util.ShortName(self.entry.addedBy)), Theme.RGB("reed"))
         GameTooltip:AddLine(L["Click to open the Spitlist"], Theme.RGB("reed"))
     elseif self.target then
         GameTooltip:AddLine(L["Add to Spitlist"], Theme.RGB("lily"))
-        GameTooltip:AddLine(string.format(L["Click to spit %s onto the list."], self.target.name), 1, 1, 1, true)
+        local who = Util.DisplayName(self.target.first, self.target.surname)
+        GameTooltip:AddLine(string.format(L["Click to spit %s onto the list."], who), 1, 1, 1, true)
     end
     GameTooltip:Show()
 end
@@ -64,7 +63,7 @@ local function createButton(unitFrame, unit)
         if self.entry then
             ns.UI:Show("list")
         elseif self.target then
-            ns.Dialogs:ShowAdd(self.target.name, self.target.realm, self.target.class)
+            ns.Dialogs:ShowAdd(self.target.first, self.target.surname, self.target.class)
         end
     end)
     b:SetScript("OnEnter", function(self)
@@ -98,16 +97,16 @@ local function update(unit)
     if not b then return end
     b.entry, b.target = nil, nil
     local settings = ns:Settings()
-    local name, realm, class
-    if Data.store then name, realm, class = playerIn(unit) end
+    local first, surname, class
+    if Data.store then first, surname, class = playerIn(unit) end
 
-    if name then
-        local entry = Data:IsListed(name, realm)
+    if first then
+        local entry = Data:IsListed(first, surname)
         if entry and settings.unitIcons then
             b.entry = entry
             setMode(b, "listed")
         elseif not entry and settings.quickAddButton then
-            b.target = { name = name, realm = realm, class = class }
+            b.target = { first = first, surname = surname, class = class }
             setMode(b, "add")
         end
     end

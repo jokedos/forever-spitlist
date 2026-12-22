@@ -4,8 +4,27 @@ All notable changes to this addon are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
-### Fixed
-- "Your realm isn't known yet": the realm is now detected via GetNormalizedRealmName, UnitFullName, GetRealmName and guild info; if the client reports none (Forever may not expose realm names), everyone falls back to the same realm name, "Forever", so keys still match.
+## [0.5.0] - 2026-12-22
+
+**Breaking:** players are identified by their Forever name, not `Name-Realm`. Your old list is cleared on first login, and v0.5 doesn't talk to older versions (protocol 2). Everyone in the guild needs to update.
+
+### Changed
+- Players are identified by **first name + optional surname** ("Elroy Jenkins"). Realms are no longer part of identity: Forever has no player realms, and `UnitName` returns the surname where retail returns the realm. This fixes adding players who aren't on your layer: typing their name now produces the same entry as targeting them.
+- Matching is exact: an entry without a surname only matches characters without one. The add popup warns when no surname is given.
+- `/spitlist add Elroy Jenkins: reason` (colon before the reason). Without a colon, the whole text is the name and the reason popup opens.
+- One name parser for every source (typed, pasted, unit, chat/addon sender, guild roster, kill messages). A `-BackendRealm` suffix is ignored.
+- Sync replies go to the exact sender name the client reported, so they reach guild mates on any backend realm. Sender checks accept a sender name without a surname.
+- The guild list is stored per guild name only.
+
+### Removed
+- Realm detection and the "Forever" fallback realm from 0.4.0.
+
+### Added
+- `/spitlist plates`: lists every visible nameplate with what the addon reads from it (name, on the list or not, marker shown, or why not: forbidden plate, hidden name, setting off).
+- `/spitlist debug` also logs raw addon-message sender names and the first guild roster names, to verify the name formats Forever uses.
+
+### Fixed (from 0.4.0)
+- "Your realm isn't known yet" error: replaced by the realm-free identity above.
 - Pasted names ("Copy Character Name") were rejected: names are now cleaned of color/link codes, brackets, quotes, invisible characters and spaces around the hyphen. Your own realm is looked up again if it wasn't known at login. The error now says which part was wrong.
 - "+ Add player" always said the name was invalid: popup text is now captured while typing, because newer clients can clear the box before OnAccept reads it.
 - Names with letters like ä, ö, å were rejected or mangled on some clients: name checks, trimming, sanitizing and case conversion now use explicit byte ranges instead of locale-dependent Lua character classes.

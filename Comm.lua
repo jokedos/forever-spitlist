@@ -158,7 +158,7 @@ end
 -- Version notices
 ---------------------------------------------------------------------------
 
-local versionNoticeShown, protocolNoticeShown = false, false
+local versionNoticeShown, protocolNoticeShown, oldProtocolNoticeShown = false, false, false
 
 local function checkVersion(msg, from)
     if not versionNoticeShown and type(msg.v) == "string" and Util.CompareVersions(msg.v, ns.version) == 1 then
@@ -200,29 +200,33 @@ end
 
 local handlers = {}
 
-function handlers.HELLO(msg, from)
+-- Handlers get (msg, from, raw): `from` is the sender's parsed display name, used for
+-- identity checks; `raw` is the exact sender string from the client, used as the
+-- whisper target so replies reach guild mates on any backend realm.
+
+function handlers.HELLO(msg, from, raw)
     checkVersion(msg, from)
     if not Data.IsValidHashes(msg.h) then return end
     local eDiff, kDiff = Data.DiffBuckets(Data:BucketHashes(), msg.h)
     if #eDiff + #kDiff == 0 then return end
-    local key = Util.KeyFromFull(from)
+    local key = Util.KeyFromText(from)
     if pendingHi[key] then pendingHi[key]:Cancel() end
     -- random jitter so the whole guild doesn't answer at once; the first answer wins
     pendingHi[key] = C_Timer.NewTimer(1 + math.random() * 5, function()
         pendingHi[key] = nil
-        Comm:Send({ t = "HI", v = ns.version, h = Data:BucketHashes() }, "WHISPER", from)
+        Comm:Send({ t = "HI", v = ns.version, h = Data:BucketHashes() }, "WHISPER", raw)
     end)
 end
 
 function handlers.SYNCING(_, from)
-    local key = Util.KeyFromFull(from)
+    local key = Util.KeyFromText(from)
     if pendingHi[key] then
         pendingHi[key]:Cancel()
         pendingHi[key] = nil
     end
 end
 
-function handlers.HI(msg, from)
+function handlers.HI(msg, from, raw)
     checkVersion(msg, from)
     if not Data.IsValidHashes(msg.h) then return end
     if session and GetTime() - session.started < SYNC_SESSION_TIMEOUT then return end
@@ -231,16 +235,16 @@ function handlers.HI(msg, from)
     session = { peer = from, started = GetTime() }
     Comm:Send({ t = "SYNCING", peer = from }, "GUILD")
     local entries, kills = Data:RecordsInBuckets(eDiff, kDiff)
-    Comm:Send({ t = "SYNC", eb = eDiff, kb = kDiff, e = entries, k = kills, reply = true }, "WHISPER", from, "BULK")
+    Comm:Send({ t = "SYNC", eb = eDiff, kb = kDiff, e = entries, k = kills, reply = true }, "WHISPER", raw, "BULK")
 end
 
-function handlers.SYNC(msg, from)
+function handlers.SYNC(msg, from, raw)
     if not Data.IsValidBucketList(msg.eb) or not Data.IsValidBucketList(msg.kb) then return end
     if msg.reply then
         -- answer with our side of the same buckets before merging theirs
         local entries, kills = Data:RecordsInBuckets(msg.eb, msg.kb)
-        Comm:Send({ t = "SYNC", eb = msg.eb, kb = msg.kb, e = entries, k = kills, reply = false }, "WHISPER", from, "BULK")
-    elseif session and Util.SameName(session.peer, from) then
+        Comm:Send({ t = "SYNC", eb = msg.eb, kb = msg.kb, e = entries, k = kills, reply = false }, "WHISPER", raw, "BULK")
+    elseif session and Util.SameCharacter(session.peer, from) then
         session = nil
     end
     mergeRecords(msg.e, msg.k, from)
@@ -248,7 +252,7 @@ end
 
 function handlers.ENTRY(msg, from)
     local rec = msg.e
-    if type(rec) ~= "table" or not Util.SameName(rec.updatedBy, from) then return end -- no impersonation
+    if type(rec) ~= "table" or not Util.SameCharacter(rec.updatedBy, from) then return end -- no impersonation
     local before = Data.store.entries[rec.key]
     local kind, stored = Data:MergeEntry(rec, GetServerTime())
     if kind and kind ~= "noop" then
@@ -259,7 +263,7 @@ end
 
 function handlers.KILL(msg, from)
     local rec = msg.k
-    if type(rec) ~= "table" or not Util.SameName(rec.killer, from) then return end
+    if type(rec) ~= "table" or not Util.SameCharacter(rec.killer, from) then return end
     local kind, stored = Data:MergeKill(rec, GetServerTime())
     if kind then
         ns:Fire("KILLS_CHANGED")
@@ -277,14 +281,22 @@ function Comm:OnCommReceived(prefix, text, dist, sender)
     if type(text) ~= "string" or type(sender) ~= "string" or #text > MAX_INCOMING_BYTES then return end
     if dist ~= "GUILD" and dist ~= "WHISPER" then return end
 
-    local name, realm = Util.SplitFullName(sender, ns.playerRealm)
-    if not name or not realm then return end
-    local from = Util.FullName(name, realm)
-    if Util.SameName(from, ns.playerFull) then return end
+    local first, surname = Util.ParseCharacter(sender)
+    if not first or not ns.playerFull then return end
+    local from = Util.DisplayName(first, surname)
+    if Util.SameCharacter(from, ns.playerFull) then return end -- our own guild message echoed back
     if dist == "WHISPER" and not ns.Permissions:IsGuildMember(from) then return end
 
     local msg = decode(text)
-    if not msg or type(msg.p) ~= "number" or msg.p < ns.MIN_PROTOCOL then return end
+    if not msg or type(msg.p) ~= "number" then return end
+    ns:Debug("addon message %s via %s from raw sender %q", tostring(msg.t), dist, sender)
+    if msg.p < ns.MIN_PROTOCOL then
+        if not oldProtocolNoticeShown then
+            oldProtocolNoticeShown = true
+            ns:Print(string.format(L["%s uses an outdated Spitlist version. Ask them to update."], from))
+        end
+        return
+    end
     if msg.p > ns.PROTOCOL then
         if not protocolNoticeShown then
             protocolNoticeShown = true
@@ -293,7 +305,7 @@ function Comm:OnCommReceived(prefix, text, dist, sender)
         return
     end
     local handler = handlers[msg.t]
-    if handler then handler(msg, from, dist) end
+    if handler then handler(msg, from, sender) end
 end
 
 function Comm:Init()

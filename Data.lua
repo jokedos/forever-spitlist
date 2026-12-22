@@ -2,7 +2,7 @@
 -- permission checks are passed in, so all of this is unit-tested in tests/.
 --
 -- store = {
---   entries = { [key] = entry },   -- key = lower("Name-Realm"); deleted entries stay as tombstones
+--   entries = { [key] = entry },   -- key = Util.CharacterKey(first, surname); deleted entries stay as tombstones
 --   kills   = { [id]  = kill  },   -- append-only kill log
 -- }
 
@@ -47,9 +47,10 @@ function Data:GetEntry(key)
     end
 end
 
-function Data:IsListed(name, realm)
-    if not self.store or not name or not realm then return nil end
-    return self:GetEntry(Util.Key(name, realm))
+--- Exact match on first name + surname (no surname = only characters without one).
+function Data:IsListed(first, surname)
+    if not self.store or not first then return nil end
+    return self:GetEntry(Util.CharacterKey(first, surname))
 end
 
 --- Alive entries as an array (unsorted).
@@ -79,10 +80,11 @@ end
 --- Returns a clean copy of `rec`, or nil if it is malformed.
 function Data.ValidateEntry(rec, now)
     if type(rec) ~= "table" then return nil end
-    local name, realm = rec.name, rec.realm
-    if not Util.IsValidName(name) or not Util.IsValidRealm(realm) then return nil end
-    if rec.key ~= Util.Key(name, realm) then return nil end
-    if not Util.IsValidFullName(rec.addedBy) or not Util.IsValidFullName(rec.updatedBy) then return nil end
+    local first, surname = rec.first, rec.surname
+    if not Util.IsValidNamePart(first) then return nil end
+    if surname ~= nil and not Util.IsValidNamePart(surname) then return nil end
+    if rec.key ~= Util.CharacterKey(first, surname) then return nil end
+    if not Util.IsValidCharacter(rec.addedBy) or not Util.IsValidCharacter(rec.updatedBy) then return nil end
     if not isTimestamp(rec.addedAt, now) or not isTimestamp(rec.updatedAt, now) then return nil end
     if rec.updatedAt < rec.addedAt then return nil end
     if rec.class ~= nil and (type(rec.class) ~= "string" or #rec.class > 20 or not rec.class:match("^[A-Z]+$")) then
@@ -93,7 +95,7 @@ function Data.ValidateEntry(rec, now)
     if reason == "" and not rec.deleted then return nil end
 
     return {
-        key = rec.key, name = name, realm = realm, class = rec.class,
+        key = rec.key, first = first, surname = surname, class = rec.class,
         reason = reason,
         addedBy = rec.addedBy, addedAt = rec.addedAt,
         updatedBy = rec.updatedBy, updatedAt = rec.updatedAt,
@@ -103,9 +105,9 @@ end
 
 function Data.ValidateKill(rec, now)
     if type(rec) ~= "table" then return nil end
-    if not Util.IsValidFullName(rec.killer) or not Util.IsValidFullName(rec.victimName) then return nil end
+    if not Util.IsValidCharacter(rec.killer) or not Util.IsValidCharacter(rec.victimName) then return nil end
     if not isTimestamp(rec.at, now) then return nil end
-    local victim = Util.KeyFromFull(rec.victimName)
+    local victim = Util.KeyFromText(rec.victimName)
     if rec.victim ~= victim then return nil end
     if rec.id ~= Util.KillId(rec.killer, rec.at, victim) then return nil end
     if rec.kb ~= nil and type(rec.kb) ~= "boolean" then return nil end
@@ -165,17 +167,19 @@ end
 -- Local edits. Each returns the stored entry (to broadcast) or nil, reason.
 ---------------------------------------------------------------------------
 
-function Data:Add(name, realm, reason, actor, now, class)
-    if not Util.IsValidName(name) or not Util.IsValidRealm(realm) then return nil, "invalid-name" end
+function Data:Add(first, surname, reason, actor, now, class)
+    if not Util.IsValidNamePart(first) or (surname and not Util.IsValidNamePart(surname)) then
+        return nil, "invalid-name"
+    end
     reason = Util.SanitizeText(reason, Util.MAX_REASON_CHARS)
     if reason == "" then return nil, "no-reason" end
-    local key = Util.Key(name, realm)
+    local key = Util.CharacterKey(first, surname)
     local existing = self.store.entries[key]
     if existing and not existing.deleted then return nil, "exists" end
     -- a re-add must beat the tombstone, even if clocks disagree
     if existing and now <= existing.updatedAt then now = existing.updatedAt + 1 end
     local entry = {
-        key = key, name = name, realm = realm, class = class, reason = reason,
+        key = key, first = first, surname = surname, class = class, reason = reason,
         addedBy = actor, addedAt = now, updatedBy = actor, updatedAt = now, deleted = false,
     }
     local kind, stored = self:MergeEntry(entry, now)
@@ -211,13 +215,13 @@ end
 -- Kill log
 ---------------------------------------------------------------------------
 
-function Data.BuildKill(killer, victimName, victimRealm, at, killingBlow, claimed, zone)
-    local victim = Util.Key(victimName, victimRealm)
+function Data.BuildKill(killer, victimFirst, victimSurname, at, killingBlow, claimed, zone)
+    local victim = Util.CharacterKey(victimFirst, victimSurname)
     return {
         id = Util.KillId(killer, at, victim),
         killer = killer,
         victim = victim,
-        victimName = Util.FullName(victimName, victimRealm),
+        victimName = Util.DisplayName(victimFirst, victimSurname),
         at = at,
         kb = killingBlow == true,
         claimed = claimed == true,
@@ -242,7 +246,7 @@ function Data:MergeKill(rec, now)
 end
 
 local function addKill(rows, byKiller, k)
-    local id = strlower(k.killer)
+    local id = Util.KeyFromText(k.killer) or strlower(k.killer)
     local row = byKiller[id]
     if not row then
         row = { killer = k.killer, kills = 0, killingBlows = 0, claimed = 0, lastAt = 0 }
@@ -288,7 +292,7 @@ end
 function Data:KillTotalFor(killer)
     local n = 0
     for _, k in pairs(self.store.kills) do
-        if Util.SameName(k.killer, killer) then n = n + 1 end
+        if Util.KeyFromText(k.killer) == Util.KeyFromText(killer) then n = n + 1 end
     end
     return n
 end

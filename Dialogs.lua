@@ -68,14 +68,15 @@ local function define(name, def)
     StaticPopupDialogs[name] = def
 end
 
--- Reason prompt for adding a known player. data = { name, realm, class }
+-- Reason prompt for adding a known player. data = { first, surname, class }
+-- %s #1 = display name, %s #2 = optional "no surname" hint.
 define("SPITLIST_ADD", {
-    text = L["Add %s to the Spitlist.\nReason:"],
+    text = L["Add %s to the Spitlist.%s\nReason:"],
     hasEditBox = true,
     maxLetters = Util.MAX_REASON_CHARS,
     editBoxWidth = 280,
     accept = function(text, data)
-        ns:AddPlayer(data.name, data.realm, text, data.class)
+        ns:AddPlayer(data.first, data.surname, text, data.class)
     end,
 })
 
@@ -93,7 +94,7 @@ define("SPITLIST_EDIT", {
 
 -- Step 1 of adding someone who isn't targeted: ask for the name.
 define("SPITLIST_ADD_NAME", {
-    text = L["Character name to add (Name or Name-Realm):"],
+    text = L["Character name to add (first name and surname, e.g. Elroy Jenkins):"],
     hasEditBox = true,
     maxLetters = 64,
     accept = function(text)
@@ -111,29 +112,33 @@ define("SPITLIST_REMOVE", {
     end,
 })
 
-function Dialogs:ShowAdd(name, realm, class)
-    local data = { name = name, realm = realm, class = class }
-    StaticPopup_Show("SPITLIST_ADD", Util.FullName(name, realm), nil, data)
+local function displayOf(entry)
+    return Util.DisplayName(entry.first, entry.surname)
+end
+
+function Dialogs:ShowAdd(first, surname, class)
+    local data = { first = first, surname = surname, class = class }
+    local hint = surname and "" or ("\n" .. ns.Theme.Color("reed",
+        L["No surname given: this only matches a character named exactly that, without a surname."]))
+    StaticPopup_Show("SPITLIST_ADD", Util.DisplayName(first, surname), hint, data)
 end
 
 function Dialogs:ShowAddByText(text)
     text = Util.Trim(text or "")
-    local name, realm = ns:ResolveName(text)
-    ns:Debug("add by name: input=%q bytes=[%s] name=%s realm=%s playerRealm=%s",
-        text, table.concat({ text:byte(1, -1) }, " "), tostring(name), tostring(realm), tostring(ns.playerRealm))
-    if not name or not realm or not Util.IsValidName(name) or not Util.IsValidRealm(realm) then
-        local why = not realm and L["your realm isn't known yet, try Name-Realm"]
-            or (name and not Util.IsValidName(name)) and string.format(L["\"%s\" has characters a name can't have"], name)
-            or L["the realm part looks wrong"]
-        ns:Print("|cffff6060" .. string.format(L["\"%s\" isn't a valid character name (%s)."], text, why) .. "|r")
+    local first, surname = ns:ResolveName(text)
+    ns:Debug("add by name: input=%q bytes=[%s] first=%s surname=%s",
+        text, table.concat({ text:byte(1, -1) }, " "), tostring(first), tostring(surname))
+    if not first then
+        ns:Print("|cffff6060" .. string.format(
+            L["\"%s\" isn't a valid character name. Use the first name and surname, e.g. Elroy Jenkins."], text) .. "|r")
         return
     end
-    local existing = ns.Data:IsListed(name, realm)
+    local existing = ns.Data:IsListed(first, surname)
     if existing then
-        ns:Print(string.format(L["%s is already on the Spitlist."], existing.name))
+        ns:Print(string.format(L["%s is already on the Spitlist."], displayOf(existing)))
         return
     end
-    self:ShowAdd(name, realm)
+    self:ShowAdd(first, surname)
 end
 
 function Dialogs:ShowAddByName()
@@ -141,9 +146,9 @@ function Dialogs:ShowAddByName()
 end
 
 function Dialogs:ShowEdit(entry)
-    StaticPopup_Show("SPITLIST_EDIT", entry.name, nil, { key = entry.key, reason = entry.reason })
+    StaticPopup_Show("SPITLIST_EDIT", displayOf(entry), nil, { key = entry.key, reason = entry.reason })
 end
 
 function Dialogs:ShowRemove(entry)
-    StaticPopup_Show("SPITLIST_REMOVE", entry.name, nil, { key = entry.key })
+    StaticPopup_Show("SPITLIST_REMOVE", displayOf(entry), nil, { key = entry.key })
 end

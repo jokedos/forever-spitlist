@@ -15,7 +15,7 @@ ns.Kills = Kills
 local AGGREGATE_DELAY = 3   -- wait for the second signal before recording
 local DUPLICATE_WINDOW = 10 -- ignore further signals for the same victim
 
-local pending = {}   -- [victimKey] = { name, realm, kb }
+local pending = {}   -- [victimKey] = { first, surname, kb }
 local recent = {}    -- [victimKey] = GetTime() of last recorded kill
 
 ---------------------------------------------------------------------------
@@ -62,21 +62,20 @@ local function finalize(key)
     local now = GetTime()
     if recent[key] and now - recent[key] < DUPLICATE_WINDOW then return end
     recent[key] = now
-    ns:RecordKill(p.name, p.realm, p.kb, false)
+    ns:RecordKill(p.first, p.surname, p.kb, false)
 end
 
-function Kills:Signal(name, realm, killingBlow)
-    if not Data.store or not name then return end
-    realm = Util.NormalizeRealm(realm) or ns.playerRealm
-    if not Data:IsListed(name, realm) then return end
-    local key = Util.Key(name, realm)
+function Kills:Signal(first, surname, killingBlow)
+    if not Data.store or not first then return end
+    if not Data:IsListed(first, surname) then return end
+    local key = Util.CharacterKey(first, surname)
     if recent[key] and GetTime() - recent[key] < DUPLICATE_WINDOW then return end
     local p = pending[key]
     if p then
         p.kb = p.kb or killingBlow
         return
     end
-    pending[key] = { name = name, realm = realm, kb = killingBlow }
+    pending[key] = { first = first, surname = surname, kb = killingBlow }
     C_Timer.After(AGGREGATE_DELAY, function() finalize(key) end)
 end
 
@@ -86,9 +85,14 @@ local function onPartyKill(_, attackerGUID, targetGUID)
     local mine = attackerGUID == ns.SafeString(UnitGUID("player"))
         or attackerGUID == ns.SafeString(UnitGUID("pet"))
     if not mine then return end
-    local _, _, _, _, _, name, realm = GetPlayerInfoByGUID(targetGUID)
-    name, realm = ns.SafeString(name), ns.SafeString(realm)
-    if name then Kills:Signal(name, realm, true) end
+    -- like UnitName, the second name field holds the surname on Forever
+    local _, _, _, _, _, name, second = GetPlayerInfoByGUID(targetGUID)
+    name, second = ns.SafeString(name), ns.SafeString(second)
+    if not name then return end
+    local first, surname = Util.ParseCharacter(name)
+    if not first then return end
+    if not surname and second and Util.IsValidNamePart(second) then surname = Util.Capitalize(second) end
+    Kills:Signal(first, surname, true)
 end
 
 local function onHonorGain(_, text)
@@ -96,8 +100,8 @@ local function onHonorGain(_, text)
     if not text then return end
     local victim = Kills.ParseHonorGain(text)
     if not victim then return end
-    local name, realm = Util.SplitFullName(victim, ns.playerRealm)
-    Kills:Signal(name, realm, false)
+    local first, surname = Util.ParseCharacter(victim)
+    if first then Kills:Signal(first, surname, false) end
 end
 
 function Kills:Init()

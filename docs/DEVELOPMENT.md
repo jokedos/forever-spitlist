@@ -88,6 +88,9 @@ These facts come from third-party sources and must be confirmed on the live Fore
 - [ ] The AddOns folder is `_forever_/Interface/AddOns` and the addon shows up in the AddOns list.
 - [ ] Right-click menus show **Add to Spitlist…** on target, focus, party and raid frames. If one doesn't, open it, run `/run Menu.PrintOpenMenuTags()`, and add the printed tag to `MenuHooks.TAGS` in `Menu.lua`.
 - [ ] Tooltip line appears. Fallback: the `OnTooltipSetUnit` hook.
+- [ ] **Names:** `/spl debug` shows `UnitName(player)=<first>, <surname>`. Target someone with a surname: the frog button tooltip shows "First Surname".
+- [ ] **Raw senders:** with `/spl debug` on, `/spl sync` logs `addon message ... from raw sender "..."`. Note whether the sender includes the surname and/or a `-Realm` suffix, and what roster names look like (`roster name #1`). If senders omit surnames, see the limitation in ARCHITECTURE.md → Player identity.
+- [ ] **Other layer:** a guild mate on a different layer adds someone by typing "First Surname". When you meet that player, the marker shows.
 - [ ] Two accounts in the guild: adding on one shows the notification on the other. `/reload` the second account while the first adds someone, then `/spitlist sync` to test catch-up.
 - [ ] In a dungeon: add someone. The message should go out after you leave, or when lockdown ends.
 - [ ] Focus a listed player: your character spits on them, even if they aren't your target. If the emote goes to your target instead, turn on "also on target" and document it.

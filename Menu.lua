@@ -20,34 +20,32 @@ MenuHooks.TAGS = {
     "MENU_UNIT_ENEMY_PLAYER",
 }
 
---- Works out which player a menu is for. Returns name, realm, class, or nil and why not.
+--- Works out which player a menu is for. Returns first, surname, class, or nil and why not.
 --- Unit APIs may return secret values on Forever, so only a *known* "not a player"
 --- hides the entry; an unknown (secret) answer still shows it.
 local function resolveTarget(contextData)
     if type(contextData) ~= "table" then return nil, "no contextData" end
     local unit = ns.SafeString(contextData.unit)
-    local name = ns.SafeString(contextData.name)
-    local realm = ns.SafeString(contextData.server)
-    local class
+    local first, surname, class
 
     if unit then
         if ns.SafeBool(UnitIsPlayer(unit)) == false then return nil, "unit is not a player" end
         if ns.SafeBool(UnitIsUnit(unit, "player")) == true then return nil, "unit is you" end
-        if not name then
-            local n, r = UnitName(unit)
-            name, realm = ns.SafeString(n), ns.SafeString(r)
-        end
+        first, surname = ns:UnitIdentity(unit)
         local _, classFile = UnitClass(unit)
         class = ns.SafeString(classFile)
     end
-    if not name then return nil, "no usable name (missing or secret)" end
-
-    local n, r = Util.SplitFullName(name, Util.NormalizeRealm(realm) or ns.playerRealm)
-    if not n or not r or not Util.IsValidName(n) then
-        return nil, string.format("invalid name %q / realm %s", name, tostring(r))
+    if not first then
+        -- no unit (or no usable unit name): fall back to the menu's own name fields;
+        -- on Forever the "server" field may hold the surname
+        local name, second = ns.SafeString(contextData.name), ns.SafeString(contextData.server)
+        if not name then return nil, "no usable name (missing or secret)" end
+        first, surname = Util.ParseCharacter(name)
+        if not first then return nil, string.format("invalid name %q", name) end
+        if not surname and second and Util.IsValidNamePart(second) then surname = Util.Capitalize(second) end
     end
-    if Util.SameName(Util.FullName(n, r), ns.playerFull) then return nil, "that's you" end
-    return n, r, class
+    if Util.CharacterKey(first, surname) == ns.playerKey then return nil, "that's you" end
+    return first, surname, class
 end
 
 local function describe(value)
@@ -63,16 +61,16 @@ local function modifyMenu(_owner, rootDescription, contextData)
             describe(ctx.unit), describe(ctx.name), describe(ctx.server))
     end
     if not Data.store then return ns:Debug("menu: no data store yet (guild not resolved)") end
-    local name, realm, class = resolveTarget(contextData)
-    if not name then return ns:Debug("menu: skipped, %s", tostring(realm)) end
+    local first, surname, class = resolveTarget(contextData)
+    if not first then return ns:Debug("menu: skipped, %s", tostring(surname)) end
 
     rootDescription:CreateDivider()
     rootDescription:CreateTitle("Spitlist")
 
-    local entry = Data:IsListed(name, realm)
+    local entry = Data:IsListed(first, surname)
     if not entry then
         rootDescription:CreateButton(L["Add to Spitlist…"], function()
-            ns.Dialogs:ShowAdd(name, realm, class)
+            ns.Dialogs:ShowAdd(first, surname, class)
         end)
         return
     end
