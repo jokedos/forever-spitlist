@@ -160,8 +160,11 @@ function commands.debug()
     if not ns.debug then return end
     local _, _, _, interface = GetBuildInfo()
     ns:Debug("interface=%s version=%s", tostring(interface), tostring(ns.version))
-    ns:Debug("player=%s realm=%s guildKey=%s store=%s roster=%s",
-        tostring(ns.playerFull), tostring(ns.playerRealm), tostring(ns.guildKey),
+    ns:Debug("realm APIs: GetNormalizedRealmName=%q GetRealmName=%q UnitFullName=%q",
+        tostring(GetNormalizedRealmName and GetNormalizedRealmName()), tostring(GetRealmName and GetRealmName()),
+        tostring(UnitFullName and select(2, UnitFullName("player"))))
+    ns:Debug("player=%s realm=%s (from %s) guildKey=%s store=%s roster=%s",
+        tostring(ns.playerFull), tostring(ns.playerRealm), tostring(ns.realmSource), tostring(ns.guildKey),
         tostring(Data.store ~= nil), tostring(ns.Permissions:IsLoaded()))
     ns:Debug("Menu.ModifyMenu=%s TooltipDataProcessor=%s C_EncodingUtil=%s PerformEmote=%s",
         tostring(Menu and Menu.ModifyMenu ~= nil), tostring(TooltipDataProcessor ~= nil),
@@ -242,6 +245,7 @@ ns:RegisterEvent("PLAYER_LOGIN", function()
 end)
 
 ns:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+    ns.worldEntered = true
     if not ns.playerRealm and ns:GetPlayerRealm() then resolveGuild() end
 end)
 ns:RegisterEvent("PLAYER_GUILD_UPDATE", function() if ns.playerFull then resolveGuild() end end)

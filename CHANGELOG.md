@@ -5,6 +5,7 @@ All notable changes to this addon are documented here. The format follows [Keep 
 ## [Unreleased]
 
 ### Fixed
+- "Your realm isn't known yet": the realm is now detected via GetNormalizedRealmName, UnitFullName, GetRealmName and guild info; if the client reports none (Forever may not expose realm names), everyone falls back to the same realm name, "Forever", so keys still match.
 - Pasted names ("Copy Character Name") were rejected: names are now cleaned of color/link codes, brackets, quotes, invisible characters and spaces around the hyphen. Your own realm is looked up again if it wasn't known at login. The error now says which part was wrong.
 - "+ Add player" always said the name was invalid: popup text is now captured while typing, because newer clients can clear the box before OnAccept reads it.
 - Names with letters like ä, ö, å were rejected or mangled on some clients: name checks, trimming, sanitizing and case conversion now use explicit byte ranges instead of locale-dependent Lua character classes.

@@ -30,7 +30,7 @@ read_globals = {
     "LibStub", "Menu", "MenuUtil", "PlaySound", "RaidNotice_AddMessage", "RaidWarningFrame",
     "ScrollBoxConstants", "ScrollUtil", "Settings", "SOUNDKIT", "StaticPopup_Hide", "StaticPopup_Show",
     "TargetFrame", "tinsert", "TooltipDataProcessor", "UIParent",
-    "UnitClass", "UnitExists", "UnitGUID", "UnitIsPlayer", "UnitIsUnit", "UnitName",
+    "UnitClass", "UnitExists", "UnitFullName", "UnitGUID", "UnitIsPlayer", "UnitIsUnit", "UnitName",
 }
 
 files["tests/"] = {

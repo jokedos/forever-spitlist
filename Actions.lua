@@ -26,11 +26,39 @@ local function ready()
     return false
 end
 
+-- Used when the client reports no realm at all (Forever may not expose classic realm
+-- names). Every client falls back to the same value, so keys still match guild-wide.
+ns.FALLBACK_REALM = "Forever"
+
+local function call(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b = pcall(fn, ...)
+    if ok then return a, b end
+end
+
+--- Tries every API that can tell us our realm. Returns the realm and which source gave it.
+function ns:DetectRealm()
+    local sources = {
+        { "GetNormalizedRealmName", function() return call(GetNormalizedRealmName) end },
+        { "UnitFullName", function() return select(2, call(UnitFullName, "player")) end },
+        { "GetRealmName", function() return call(GetRealmName) end },
+        { "GetGuildInfo", function() return select(4, call(GetGuildInfo, "player")) end },
+    }
+    for _, source in ipairs(sources) do
+        local realm = Util.NormalizeRealm(ns.SafeString(source[2]()))
+        if realm and Util.IsValidRealm(realm) then return realm, source[1] end
+    end
+    return ns.FALLBACK_REALM, "fallback"
+end
+
 --- Your own realm, looked up again if it wasn't available at login.
 function ns:GetPlayerRealm()
     if not ns.playerRealm then
-        local realm = ns.SafeString(GetNormalizedRealmName()) or ns.SafeString(GetRealmName())
-        ns.playerRealm = Util.NormalizeRealm(realm)
+        local realm, source = ns:DetectRealm()
+        -- only settle for the fallback once we're in the world and the APIs had their chance
+        if source == "fallback" and not ns.worldEntered then return nil end
+        ns.realmSource = source
+        ns.playerRealm = realm
         if ns.playerRealm and not ns.playerFull then
             local name = ns.SafeString(UnitName("player"))
             if name then
