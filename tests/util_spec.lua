@@ -15,7 +15,7 @@ describe("Util.ParseCharacter (Forever names: first name + optional surname)", f
         { "Elroy\194\160Jenkins",                 "Elroy",       "Jenkins" }, -- no-break space
         { "\226\128\139Elroy Jenkins\239\187\191", "Elroy",     "Jenkins" }, -- zero-width / BOM
         { "Väinö Mörkö",                          "Väinö",       "Mörkö" },
-        { "McAllister",                           "McAllister",  nil },       -- case kept beyond the first letter
+        { "MCALLISTER",                           "Mcallister",  nil },       -- Forever rule: rest lowercase
     }
     for _, case in ipairs(cases) do
         it("parses " .. string.format("%q", case[1]), function()
@@ -61,9 +61,13 @@ describe("Util identity keys", function()
 
     it("changes case of ASCII letters only", function()
         assert.are.equal("äbc-xyz", Util.Lower("äBC-XYZ"))
-        assert.are.equal("Ä\195\164", Util.Lower("Ä\195\164"))
+        assert.are.equal(Util.KeyFromText("ÄTSCH MÖRKÖ"), Util.KeyFromText("Ätsch Mörkö"))
+        assert.are.equal(Util.KeyFromText("ätsch mörkö"), Util.KeyFromText("Ätsch Mörkö"))
         assert.are.equal("Ätsch", Util.Capitalize("Ätsch"))
-        assert.are.equal("Elroy", Util.Capitalize("elroy"))
+        assert.are.equal("Ätsch", Util.Capitalize("äTSCH"))
+        assert.are.equal("Mörkö", Util.Capitalize("MÖRKÖ"))
+        assert.are.equal("Elroy", Util.Capitalize("eLROY"))
+        assert.are.equal("\195\151", Util.Capitalize("\195\151")) -- × is not a letter
     end)
 end)
 

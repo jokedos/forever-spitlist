@@ -26,7 +26,7 @@ read_globals = {
     "GetBuildInfo", "GetGuildInfo", "GetGuildRosterInfo", "GetNormalizedRealmName", "GetNumGroupMembers",
     "GetNumGuildMembers", "GetNumSubgroupMembers", "GetPlayerInfoByGUID", "GetRealmName",
     "GetRealZoneText", "GetServerTime", "GetTime",
-    "IsInGroup", "IsInGuild", "IsInRaid", "issecretvalue",
+    "IsInGroup", "IsInGuild", "IsInRaid", "IsTrialAccount", "IsVeteranTrialAccount", "issecretvalue",
     "LibStub", "Menu", "MenuUtil", "PlaySound", "RaidNotice_AddMessage", "RaidWarningFrame",
     "ScrollBoxConstants", "ScrollUtil", "Settings", "SOUNDKIT", "StaticPopup_Hide", "StaticPopup_Show",
     "TargetFrame", "tinsert", "TooltipDataProcessor", "UIParent",

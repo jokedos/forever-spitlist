@@ -121,6 +121,34 @@ describe("Data merge (sync)", function()
         assert.are.equal("denied", why)
     end)
 
+    it("converges when two members add the same player independently", function()
+        local a = helpers.newData(rule)
+        local b = helpers.newData(rule)
+        a:Add("Ninja", "Looter", "A's reason", ALICE, NOW)
+        b:Add("Ninja", "Looter", "B's reason", BOB, NOW + 50)
+        local ea = helpers.wire(a.store.entries["ninja looter"])
+        local eb = helpers.wire(b.store.entries["ninja looter"])
+        assert.are.equal("updated", (a:MergeEntry(eb, NOW + 60))) -- not "denied": it's not an edit of A's entry
+        assert.is_nil((b:MergeEntry(ea, NOW + 60)))               -- older: stale
+        assert.are.same(a.store.entries, b.store.entries)
+        assert.are.equal("B's reason", a:GetEntry("ninja looter").reason)
+    end)
+
+    it("still denies removing someone else's entry, even with a forged lineage", function()
+        Data:MergeEntry(entry(), NOW)
+        local forged = entry({ deleted = true, addedBy = BOB, updatedBy = BOB, addedAt = NOW + 1, updatedAt = NOW + 1 })
+        local kind, why = Data:MergeEntry(forged, NOW + 1)
+        assert.is_nil(kind)
+        assert.are.equal("denied", why)
+    end)
+
+    it("still denies editing the reason of someone else's entry", function()
+        Data:MergeEntry(entry(), NOW)
+        local kind, why = Data:MergeEntry(entry({ reason = "edited", updatedBy = BOB, updatedAt = NOW + 1 }), NOW + 1)
+        assert.is_nil(kind)
+        assert.are.equal("denied", why)
+    end)
+
     it("converges: two replicas end up identical regardless of order", function()
         local updates = {
             entry(),

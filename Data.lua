@@ -147,6 +147,22 @@ function Data.ClassifyChange(old, new)
     return "updated"
 end
 
+--- Two records are the same "lineage" when they come from the same add (same adder,
+--- same add time): later versions of it are edits. A record with a different lineage is
+--- an independent add of the same player (two members listed them separately), not an edit.
+function Data.SameLineage(a, b)
+    return a.addedBy == b.addedBy and a.addedAt == b.addedAt
+end
+
+--- Removals always need permission; reason edits only when they edit the same lineage.
+--- Independent adds are settled by last-writer-wins like everything else. Before this,
+--- they were rejected as unauthorized edits forever and the guild's lists never converged.
+function Data.NeedsPermission(kind, existing, new)
+    if kind == "removed" then return true end
+    if kind == "updated" then return Data.SameLineage(existing, new) end
+    return false
+end
+
 --- Merges an entry (from a peer or local). Returns kind, entry on success, or nil, reason.
 function Data:MergeEntry(rec, now)
     local clean = Data.ValidateEntry(rec, now)
@@ -156,7 +172,7 @@ function Data:MergeEntry(rec, now)
         return nil, "stale"
     end
     local kind = Data.ClassifyChange(existing, clean)
-    if (kind == "removed" or kind == "updated") and not self.canModify(clean.updatedBy, existing) then
+    if Data.NeedsPermission(kind, existing, clean) and not self.canModify(clean.updatedBy, existing) then
         return nil, "denied"
     end
     self.store.entries[clean.key] = clean

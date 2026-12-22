@@ -146,7 +146,7 @@ local function createWindow()
         return b
     end
     local first = addTabButton("list", L["Spitlist"])
-    addTabButton("scoreboard", L["Top Spitters"], first)
+    addTabButton("scoreboard", L["Scoreboard"], first)
 
     local settings = Theme.CreateButton(f, L["Settings"], 90, 24)
     settings:SetPoint("TOPRIGHT", -14, -66)
@@ -164,10 +164,10 @@ local function createWindow()
 
     local footer = Theme.Text(f, "GameFontDisableSmall", "reed")
     footer:SetPoint("BOTTOMLEFT", 16, 10)
-    footer:SetText(Theme.Color("lily", Theme.GUILD_NAME) .. "  ·  " .. L["guild-shared, ribbit-certified"])
+    footer:SetText(L["Shared with guild members who run Spitlist."])
 
     f:SetScript("OnShow", function(self)
-        self.subtitle:SetText(L[Theme.RandomTagline()])
+        self.subtitle:SetText(Theme.GUILD_NAME)
         UI:RefreshVisible()
     end)
     return f

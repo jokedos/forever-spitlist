@@ -4,7 +4,29 @@ All notable changes to this addon are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-12-22
+## [1.0.1] - 2026-12-22
+
+Sync fixes. Compatible with 1.0.0, but update everyone: the fixes only help when both sides have them.
+
+### Fixed
+- **Lists never converged when two members added the same player independently.** The later add was rejected as an unauthorized edit on every sync, forever. Independent adds are now settled by last-writer-wins. Editing someone else's reason and removing someone else's entry still require being the adder or an officer.
+- **Catch-up sync failed with guild mates on another backend realm.** Replies were whispered to the sender name as received ("First Last-Realm"), which the Forever server refuses. Whispers now always go to the bare "First Last".
+- The whisper guild-membership check accepts a unique first name when the roster and sender formats differ (never across two different surnames), and accepts whispers while the roster is still loading.
+- Typed names follow Forever's capitalization rule (first letter capital, rest lowercase, accents included), so "ÄTSCH" finds "Ätsch".
+
+### Changed
+- Plainer wording: the jokey frog phrases are gone (taglines, "Splat!", "Toad alert!", "Frog of the Day", "the pond"). The look is unchanged. The daily message is now "Today's top spitter", and the scoreboard tab is "Scoreboard".
+- Compression is only used for large catch-up syncs (1000+ bytes), and only if a compress/decompress round trip works at startup. Everyday messages are plain text.
+
+### Added
+- `/spitlist ping`: every online guild mate running Spitlist 1.0.1+ answers with their version and how your name reached them. An end-to-end test of guild messaging.
+- `/spitlist debug` now logs every sent message with the game's result code, and the reason for every ignored message or rejected record. It also shows whether this is a trial account, whether compression is active, and how many messages are queued.
+- Warning at login for Trial/Veteran accounts, which can't send addon messages on Forever.
+- `tests/sync_spec.lua`: integration test running two clients through the real comm code.
+
+## [1.0.0] - 2026-12-22
+
+Developed as 0.5.0, released as 1.0.0.
 
 **Breaking:** players are identified by their Forever name, not `Name-Realm`. Your old list is cleared on first login, and v0.5 doesn't talk to older versions (protocol 2). Everyone in the guild needs to update.
 

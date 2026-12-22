@@ -117,7 +117,7 @@ ns.DEFAULTS = {
     notify = true,            -- chat line when a guild mate adds/removes/updates
     notifySound = true,       -- sound on new entries
     showReason = true,        -- include the reason in notifications
-    killNotify = true,        -- chat line when someone kills a spittable
+    killNotify = true,        -- chat line when someone kills a spitlisted player
     tooltip = true,           -- extra tooltip line on listed players
     unitIcons = true,         -- spit marker on target/focus portraits of listed players
     nameplateMarker = true,   -- pulsing spit icon above spitlisted players' nameplates
@@ -127,5 +127,5 @@ ns.DEFAULTS = {
     autoSpit = true,          -- /spit when you focus a listed player
     autoSpitOnTarget = false, -- ... also when you target one
     spitCooldown = 300,       -- seconds between auto-spits on the same player
-    dailyChampion = true,     -- "frog of the day" message after login
+    dailyChampion = true,     -- "top spitter today" message after login
 }

@@ -6,7 +6,7 @@ local Util, Data, L = ns.Util, ns.Data, ns.L
 local DB_VERSION = 2
 local HELLO_DELAY = 10       -- seconds after the roster is known
 local HELLO_FALLBACK = 30    -- send HELLO even if the roster never arrives
-local CHAMPION_DELAY = 25    -- after login: give the sync a moment, then announce the frog of the day
+local CHAMPION_DELAY = 25    -- after login: give the sync a moment, then show today's top spitter
 
 ---------------------------------------------------------------------------
 -- Saved variables
@@ -78,6 +78,12 @@ local function resolveGuild()
     end
 end
 
+function ns:IsTrialAccount()
+    local trial = IsTrialAccount and IsTrialAccount()
+    local veteran = IsVeteranTrialAccount and IsVeteranTrialAccount()
+    return ns.SafeBool(trial) == true or ns.SafeBool(veteran) == true
+end
+
 ---------------------------------------------------------------------------
 -- Slash commands. Note: /spit is the game's own emote, so we use /spitlist and /spl.
 ---------------------------------------------------------------------------
@@ -91,9 +97,10 @@ local function printHelp()
         "/spitlist check <name> — " .. L["show why a player is listed"],
         "/spitlist claim <name> — " .. L["claim a kill you made"],
         "/spitlist top — " .. L["show the scoreboard"],
-        "/spitlist today — " .. L["show the frog of the day"],
+        "/spitlist today — " .. L["show today's top spitter"],
         "/spitlist sync — " .. L["sync with guild mates now"],
         "/spitlist plates — " .. L["check what the nameplate markers see"],
+        "/spitlist ping — " .. L["list guild mates running Spitlist (tests sync)"],
         "/spitlist config — " .. L["open settings"],
     }
     for _, line in ipairs(lines) do DEFAULT_CHAT_FRAME:AddMessage("   " .. line) end
@@ -151,8 +158,8 @@ function commands.today() ns.Notify:DailyChampion() end
 
 function commands.top()
     local rows = Data:Scoreboard()
-    if #rows == 0 then return ns:Print(L["No spittables killed yet. Go get them!"]) end
-    ns:Print(L["Spittable kills:"])
+    if #rows == 0 then return ns:Print(L["No kills recorded yet."]) end
+    ns:Print(L["Kills on spitlisted players:"])
     for i = 1, math.min(#rows, 5) do
         local r = rows[i]
         DEFAULT_CHAT_FRAME:AddMessage(string.format("   %d. %s — %d (%d killing blows)",
@@ -178,13 +185,17 @@ function commands.debug()
     ns:Debug("player=%s key=%s guildKey=%s store=%s roster=%s",
         tostring(ns.playerFull), tostring(ns.playerKey), tostring(ns.guildKey),
         tostring(Data.store ~= nil), tostring(ns.Permissions:IsLoaded()))
-    ns:Debug("Menu.ModifyMenu=%s TooltipDataProcessor=%s C_EncodingUtil=%s PerformEmote=%s",
+    ns:Debug("Menu.ModifyMenu=%s TooltipDataProcessor=%s PerformEmote=%s",
         tostring(Menu and Menu.ModifyMenu ~= nil), tostring(TooltipDataProcessor ~= nil),
-        tostring(C_EncodingUtil ~= nil), tostring(C_ChatInfo and C_ChatInfo.PerformEmote ~= nil))
+        tostring(C_ChatInfo and C_ChatInfo.PerformEmote ~= nil))
+    ns:Debug("comms: trial/veteran account=%s compression=%s queued=%d",
+        tostring(ns:IsTrialAccount()), ns.Comm.canCompress and "ok" or "off", ns.Comm:PendingCount())
     ns:Debug("Now right-click a player's portrait; each menu that opens is logged here.")
 end
 
 function commands.plates() ns.Nameplates:Diagnose() end
+
+function commands.ping() ns.Comm:Ping() end
 
 function commands.config() ns.SettingsPanel:Open() end
 commands.settings = commands.config
@@ -256,6 +267,10 @@ ns:RegisterEvent("PLAYER_LOGIN", function()
     ns:On("ROSTER_READY", function() if ns.guildKey then scheduleHello() end end)
     if ns.playerFull then resolveGuild() end
     C_Timer.After(CHAMPION_DELAY, function() ns.Notify:DailyChampion() end)
+    if ns:IsTrialAccount() then
+        ns:Print(L["Trial and Veteran accounts can't send addon messages on Forever: you'll receive the list, "
+            .. "but your own changes can't reach the guild."])
+    end
     if ns.migrationNotice then
         ns:Print(L["Updated for Forever names (first name + surname). The old test list was cleared; "
             .. "ask a guild mate with v0.5+ to /spitlist sync."])

@@ -41,7 +41,7 @@ local function showTooltip(self)
     elseif self.target then
         GameTooltip:AddLine(L["Add to Spitlist"], Theme.RGB("lily"))
         local who = Util.DisplayName(self.target.first, self.target.surname)
-        GameTooltip:AddLine(string.format(L["Click to spit %s onto the list."], who), 1, 1, 1, true)
+        GameTooltip:AddLine(string.format(L["Click to add %s to the Spitlist."], who), 1, 1, 1, true)
     end
     GameTooltip:Show()
 end

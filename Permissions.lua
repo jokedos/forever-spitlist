@@ -33,7 +33,7 @@ function Permissions:Refresh()
                 fresh[Util.CharacterKey(first, surname)] = rankIndex
                 local f = Util.Lower(first)
                 local slot = firsts[f] or { count = 0 }
-                slot.count, slot.rank = slot.count + 1, rankIndex
+                slot.count, slot.rank, slot.hasSurname = slot.count + 1, rankIndex, surname ~= nil
                 firsts[f] = slot
             end
         end
@@ -60,11 +60,19 @@ function Permissions:RankOf(name)
         if type(rankIndex) == "number" and not ns.IsSecret(rankIndex) then return rankIndex end
     end
     if roster[key] then return roster[key] end
-    if not surname then
-        local slot = byFirst[Util.Lower(first)]
-        if slot and slot.count == 1 then return slot.rank end
-    end
+    -- formats can differ between sources (roster "First Last" vs. a sender without a
+    -- surname, or the other way round): when one side has no surname, a unique first
+    -- name is enough. Two different surnames never match.
+    local slot = byFirst[Util.Lower(first)]
+    if slot and slot.count == 1 and (not surname or not slot.hasSurname) then return slot.rank end
     return nil
+end
+
+--- Whispers carry catch-up sync. Accept them from guild members, and from anyone
+--- while the roster isn't loaded yet (everything received is validated anyway).
+function Permissions:AcceptsWhisperFrom(name)
+    if not rosterLoaded then return true end
+    return self:RankOf(name) ~= nil
 end
 
 function Permissions:IsGuildMember(fullName)

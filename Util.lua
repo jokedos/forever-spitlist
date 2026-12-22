@@ -7,10 +7,22 @@ ns.Util = Util
 
 local strbyte, strsub, strchar, strformat = string.byte, string.sub, string.char, string.format
 
--- ASCII-only case conversion. string.lower/upper follow the client's C locale and
--- could rewrite bytes inside UTF-8 letters, giving different keys on different clients.
+-- Locale-independent case conversion. string.lower/upper follow the client's C locale
+-- and could rewrite bytes inside UTF-8 letters, giving different keys on different
+-- clients. Keys use ASCII-only folding (unchanged since v1.0.0, so keys stay compatible);
+-- Util.Capitalize additionally handles the UTF-8 Latin-1 letters À..þ.
 local function lowerChar(c) return strchar(strbyte(c) + 32) end
 local function upperChar(c) return strchar(strbyte(c) - 32) end
+local function lowerLatin1(c)  -- Ä (C3 84) -> ä (C3 A4); U+00D7 × is not a letter
+    local b = strbyte(c)
+    if b == 0x97 then return nil end
+    return "\195" .. strchar(b + 32)
+end
+local function upperLatin1(c)  -- ä (C3 A4) -> Ä (C3 84); U+00F7 ÷ is not a letter
+    local b = strbyte(c)
+    if b == 0xB7 then return nil end
+    return "\195" .. strchar(b - 32)
+end
 
 local function strlower(s) return (s:gsub("[A-Z]", lowerChar)) end
 local function strupper(s) return (s:gsub("[a-z]", upperChar)) end
@@ -73,14 +85,17 @@ end
 -- suffix; it is stripped and never part of the identity.
 ---------------------------------------------------------------------------
 
---- "elroy" -> "Elroy". Only the first letter changes, and only if it's ASCII;
---- keys are lower-cased anyway, so this is purely cosmetic.
+--- Forever's naming rule: first letter capital, the rest lowercase ("äTSCH" -> "Ätsch").
+--- Server-provided names already look like this; typed names are brought into the
+--- same form so they produce the same key. Handles ASCII and Latin-1 accented letters.
 function Util.Capitalize(part)
-    local first = strbyte(part, 1)
-    if first and first >= 97 and first <= 122 then
-        return strupper(strsub(part, 1, 1)) .. strsub(part, 2)
-    end
-    return part
+    local b = strbyte(part, 1)
+    if not b then return part end
+    local size = (b < 0x80 and 1) or (b < 0xE0 and 2) or (b < 0xF0 and 3) or 4
+    local head, rest = strsub(part, 1, size), strsub(part, size + 1)
+    head = head:gsub("[a-z]", upperChar):gsub("\195([\160-\190])", upperLatin1)
+    rest = rest:gsub("[A-Z]", lowerChar):gsub("\195([\128-\158])", lowerLatin1)
+    return head .. rest
 end
 
 -- Explicit byte ranges instead of %d/%p/%s: those classes depend on the client's

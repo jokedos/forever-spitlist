@@ -82,6 +82,8 @@ WoW: Forever has no player-facing realms. Characters are named **first name + op
 - **Re-adding** a removed player gets a timestamp newer than the tombstone, even if clocks disagree.
 - **Kills** are an append-only set keyed by `id`. Merging is a union. The only update is upgrading `kb` to `true` when the killing blow is learned later. The scoreboard is computed from the log, never stored.
 
+**Independent adds vs. edits.** Two records are the same *lineage* if they share `addedBy` and `addedAt`. Within a lineage, a newer version is an edit and needs permission (see below). A record from a *different* lineage is an independent add of the same player, e.g. two members listed them separately. It's settled by last-writer-wins without a permission check. Otherwise each side would reject the other's record forever and the lists would never converge (fixed in 1.0.1). Removals always need permission, whatever the lineage.
+
 **Validation.** Everything from the network passes `Data.ValidateEntry` / `Data.ValidateKill`:
 - Names (first name, surname, actors) and types are checked, and the key/id must match the content.
 - Timestamps may be at most 5 minutes in the future, so nobody can make an entry "undeletable".
@@ -107,18 +109,22 @@ Prefix `SPITLIST`, transported by AceComm-3.0. AceComm splits messages longer th
 
 **Payload encoding:** `AceSerializer` output, prefixed with a format byte:
 - `S` = plain.
-- `Z` = compressed with `C_EncodingUtil.CompressString`, then `EncodeBase64`. Used when the client has these functions and the result is smaller.
+- `Z` = Deflate-compressed with `C_EncodingUtil.CompressString`, then `EncodeBase64`. Used only for messages of 1000+ bytes (large catch-up syncs), only when the result is smaller, and only if a compress → decompress self-test passes when the addon loads. Receivers always accept both formats.
 
 Every message carries `t` (type) and `p` (protocol version, `ns.PROTOCOL`).
 
 | Type | Channel | Fields | Meaning |
 |---|---|---|---|
 | `HELLO` | GUILD | `v`, `h` | "I'm here, here are my digests." Sent 10 s after login (once the roster is known) and on `/spitlist sync`; at most every 30 s. |
-| `HI` | WHISPER (to the raw sender name) | `v`, `h` | "My data differs from yours." Sent after a random 1–6 s delay. |
+| `HI` | WHISPER (to the bare "First Last") | `v`, `h` | "My data differs from yours." Sent after a random 1–6 s delay. |
 | `SYNCING` | GUILD | `peer` | "I'm syncing with `peer`." Everyone else cancels their pending `HI`, so only one guild mate answers. |
 | `SYNC` | WHISPER | `eb`, `kb`, `e`, `k`, `reply` | The records in the differing buckets. With `reply = true` the receiver answers with its own records for the same buckets. |
 | `ENTRY` | GUILD | `e` | Live add, update or removal |
 | `KILL` | GUILD | `k` | Live kill |
+| `PING` | GUILD | `v` | `/spitlist ping` |
+| `PONG` | WHISPER | `v`, `seen`, `raw` | Answer to `PING`: version, and how the pinger's name arrived (parsed and raw) |
+
+**Whisper targets on Forever.** Incoming sender names can carry a backend-realm suffix ("First Last-ClassicBetaPvP2"). The Forever server **refuses** whispers to such a name ("No player named … is currently playing"). Replies are therefore always whispered to the parsed "First Last" (`Comm:Whisper`).
 
 **Digests.** Entries and kills are each spread over 16 buckets by `Hash(id) % 16`. A bucket's digest is the sum of its records' hashes modulo 2³¹−1. The sum doesn't depend on record order, and the digest has a fixed size however big the list grows.
 

@@ -48,19 +48,6 @@ end
 -- Chat prefix used by ns:Print (frog icon + green name)
 ns.CHAT_PREFIX = Theme.InlineIcon(Theme.ICON_FROG, 14) .. " " .. Theme.Color("lily", "Spitlist") .. ": "
 
-Theme.TAGLINES = {
-    "Keep the pond clean.",
-    "Ribbit responsibly.",
-    "Spit first, ask questions never.",
-    "Hop on, hop off, spit on.",
-    "Not all who croak are friends.",
-    "One frog's lily pad is another frog's spittoon.",
-}
-
-function Theme.RandomTagline()
-    return Theme.TAGLINES[math.random(#Theme.TAGLINES)]
-end
-
 ---------------------------------------------------------------------------
 -- Widget helpers
 ---------------------------------------------------------------------------

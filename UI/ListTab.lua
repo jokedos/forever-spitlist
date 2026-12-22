@@ -62,7 +62,7 @@ function ListTab:Build(parent)
     search:HookScript("OnTextChanged", function() ListTab:Refresh() end)
     self.search = search
 
-    local add = Theme.CreateButton(parent, L["+ Add spittable"], 130, 22)
+    local add = Theme.CreateButton(parent, L["+ Add player"], 130, 22)
     add:SetPoint("TOPRIGHT", 0, 0)
     add:SetScript("OnClick", function() ns.Dialogs:ShowAddByName() end)
 
@@ -96,7 +96,7 @@ function ListTab:Refresh()
         end
     end
     table.sort(items, function(a, b) return a.entry.addedAt > b.entry.addedAt end)
-    self.count:SetText(string.format(L["%d spittables in the pond"], Data:Count()))
-    self.table.SetData(items, Data.store and L["The pond is clean. No spittables yet.\nRight-click a player's portrait to add one."]
-        or L["Waiting for guild data…"])
+    self.count:SetText(string.format(L["%d players listed"], Data:Count()))
+    local emptyText = L["No one on the Spitlist yet.\nTarget a player and click the frog button, or right-click their portrait."]
+    self.table.SetData(items, Data.store and emptyText or L["Waiting for guild data…"])
 end

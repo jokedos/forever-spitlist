@@ -20,7 +20,7 @@ local function initRow(row, item)
     row:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(r.killer, Theme.RGB("lily"))
-        GameTooltip:AddLine(string.format(L["Spittables killed: %d"], r.kills), 1, 1, 1)
+        GameTooltip:AddLine(string.format(L["Kills: %d"], r.kills), 1, 1, 1)
         GameTooltip:AddLine(string.format(L["Killing blows: %d"], r.killingBlows), 1, 1, 1)
         if r.claimed > 0 then
             GameTooltip:AddLine(string.format(L["Claimed manually: %d"], r.claimed), 0.7, 0.7, 0.7)
@@ -54,8 +54,8 @@ function ScoreboardTab:Refresh()
     for _, r in ipairs(Data:Scoreboard()) do
         items[#items + 1] = { row = r }
     end
-    self.summary:SetText(string.format(L["Spittables squashed by the guild: %d"], Data:TotalKills()))
+    self.summary:SetText(string.format(L["Kills on spitlisted players: %d"], Data:TotalKills()))
     local champ = Data:Scoreboard(GetServerTime() - 86400)[1]
-    self.today:SetText(champ and string.format(L["Frog of the day: %s (%d)"], Util.ShortName(champ.killer), champ.kills) or "")
-    self.table.SetData(items, L["No spittables squashed yet. Hop to it!"])
+    self.today:SetText(champ and string.format(L["Top today: %s (%d)"], Util.ShortName(champ.killer), champ.kills) or "")
+    self.table.SetData(items, L["No kills recorded yet."])
 end

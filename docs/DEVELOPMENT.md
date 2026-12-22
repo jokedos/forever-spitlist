@@ -39,7 +39,7 @@ Edit the files, then `/reload` in game.
 
 ## Tests and lint
 
-The pure modules (`Util.lua`, `Data.lua`, and the parsing in `Kills.lua`) are unit-tested outside the game.
+The pure modules (`Util.lua`, `Data.lua`, and the parsing in `Kills.lua`) are unit-tested outside the game. `tests/sync_spec.lua` is an integration test: two simulated clients run the real `Comm.lua` and AceSerializer through a fake transport that, like the Forever server, only delivers whispers addressed to the bare "First Last".
 
 ```bash
 luajit tests/run.lua      # bundled busted-compatible runner, no dependencies
@@ -79,6 +79,17 @@ Set `ns.RELEASES_URL` in `Init.lua` to the repo's releases page, so "newer versi
 To publish to CurseForge or Wago later, add their project IDs to the TOC (`## X-Curse-Project-ID`, `## X-Wago-ID`) and their API keys as repository secrets (`CF_API_KEY`, `WAGO_API_TOKEN`). The packager picks them up automatically.
 
 > If the packager rejects the unfamiliar Forever interface number (16001), add `args: -g <version>` to the packager step. Check the packager's README for the Forever game type.
+
+## Troubleshooting sync
+
+1. Everyone runs the same version: Esc → Options → AddOns → Spitlist shows it.
+2. `/spl ping`: each guild mate running Spitlist answers with their version. No answers means messages aren't getting through. Have the other person turn on `/spl debug` and watch for a `got PING` line.
+3. Both run `/spl debug`, then one runs `/spl sync`. The log shows each step:
+   - `HELLO from …: data differs`, then `syncing with …: sending N entries`.
+   - `sent … result Success`; any other result is the game's reason for refusing.
+   - `… record(s) rejected (denied / invalid)`: the other side's data broke a rule.
+   - `dropped message …: <reason>`: why a message was ignored.
+4. `comms: trial/veteran account=true`: that account can't send addon messages on Forever.
 
 ## In-game verification checklist
 

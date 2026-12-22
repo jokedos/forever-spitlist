@@ -39,7 +39,7 @@ function Notify:EntryChanged(kind, entry, actor)
     if not ns:Settings().notify then return end
     local who = Notify.PlayerLink(actor)
     if kind == "added" then
-        ns:Print(format(L["%s spat %s onto the Spitlist%s"], who, entryLink(entry), quote(entry.reason)))
+        ns:Print(format(L["%s added %s to the Spitlist%s"], who, entryLink(entry), quote(entry.reason)))
         if ns:Settings().notifySound then playSound("TELL_MESSAGE") end
     elseif kind == "updated" then
         ns:Print(format(L["%s updated the reason for %s%s"], who, entryLink(entry), quote(entry.reason)))
@@ -58,9 +58,9 @@ function Notify:Kill(kill, isMine)
     local total = Data:KillTotalFor(kill.killer)
     local victim = Notify.PlayerLink(kill.victimName)
     if isMine then
-        ns:Print(format(L["Splat! You squashed %s. Your spittables: %d"], victim, total))
+        ns:Print(format(L["You killed %s (spitlisted). Your total: %d"], victim, total))
     else
-        ns:Print(format(L["Splat! %s squashed %s (%s: %d spittables)"],
+        ns:Print(format(L["%s killed %s (spitlisted). %s's total: %d"],
             Notify.PlayerLink(kill.killer), victim, Util.ShortName(kill.killer), total))
     end
 end
@@ -94,7 +94,7 @@ function Notify:ScanGroup()
             local entry = Data:IsListed(first, surname)
             if entry and not warnedInGroup[entry.key] then
                 warnedInGroup[entry.key] = true
-                bigWarning(format(L["Toad alert! Spitlisted player in your group: %s (%s)"],
+                bigWarning(format(L["Spitlisted player in your group: %s (%s)"],
                     Util.DisplayName(entry.first, entry.surname), entry.reason))
             end
         end
@@ -117,25 +117,24 @@ local function warnContact(sender, template)
     ns:Print(Theme.Color("tongue", format(template, Util.DisplayName(entry.first, entry.surname), entry.reason)))
 end
 
---- "Frog of the day": the member with the most spittable kills in the last 24 hours.
+--- "Top spitter today": the member with the most kills on spitlisted players in the last 24 hours.
 function Notify:DailyChampion()
     if not Data.store or not ns:Settings().dailyChampion then return end
     local now = GetServerTime()
     local champ = Data:Scoreboard(now - 24 * 60 * 60)[1]
     if champ then
-        local plural = champ.kills == 1 and L["spittable"] or L["spittables"]
+        local kills = champ.kills == 1 and L["1 kill"] or format(L["%d kills"], champ.kills)
         if Util.KeyFromText(champ.killer) == ns.playerKey then
-            ns:Print(Theme.Color("lily", format(L["You are the Frog of the Day! %d %s squashed in the last 24 hours. Ribbit!"],
-                champ.kills, plural)))
+            ns:Print(format(L["You're today's top spitter with %s in the last 24 hours."], kills))
         else
-            ns:Print(format(L["Frog of the Day: %s with %s in the last 24 hours. Ribbit!"],
-                Notify.PlayerLink(champ.killer), Theme.Color("lily", champ.kills .. " " .. plural)))
+            ns:Print(format(L["Today's top spitter: %s with %s in the last 24 hours."],
+                Notify.PlayerLink(champ.killer), kills))
         end
         return
     end
     local allTime = Data:Scoreboard()[1]
     if allTime then
-        ns:Print(format(L["The pond was quiet: no spittables squashed in the last 24 hours. Reigning champion: %s (%d)."],
+        ns:Print(format(L["No kills on spitlisted players in the last 24 hours. All-time leader: %s (%d)."],
             Notify.PlayerLink(allTime.killer), allTime.kills))
     end
 end
