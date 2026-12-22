@@ -32,7 +32,8 @@ Load order is defined in `Spitlist.toc`. Each file receives the private namespac
 | `UI/MainFrame.lua` | Window, tabs, ScrollBox table widget | yes |
 | `UI/ListTab.lua`, `UI/ScoreboardTab.lua` | The two tabs | yes |
 | `UI/Tooltip.lua` | Tooltip line (`TooltipDataProcessor`, with `OnTooltipSetUnit` fallback) | yes |
-| `UI/UnitIcons.lua` | Marker on target/focus portraits | yes |
+| `UI/UnitIcons.lua` | Spit marker / quick-add frog button on target/focus portraits | yes |
+| `UI/Nameplates.lua` | Pulsing spit marker above spitlisted players' nameplates (own child frames; skips forbidden plates and secret names) | yes |
 | `UI/Settings.lua` | Options panel (`Settings.RegisterCanvasLayoutCategory`) | yes |
 | `Core.lua` | Saved variables, guild scoping, slash commands, compartment button, startup | yes |
 

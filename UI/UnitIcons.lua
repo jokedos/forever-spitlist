@@ -1,69 +1,127 @@
--- Spitlist: a small marker on the target and focus portraits while a listed player is shown.
--- Our icon frames are children of Blizzard's unit frames but never modify them,
--- so this stays taint-free (we only Show/Hide our own frames).
+-- Spitlist: a small button on the target and focus portraits.
+--   * listed player   -> spit marker (tooltip shows the reason; click opens the list)
+--   * unlisted player -> dimmed frog "quick add" button (click -> reason popup, name pre-filled)
+-- The buttons are our own children of Blizzard's unit frames and never modify them,
+-- so this stays taint-free and also works in combat.
 
 local _, ns = ...
-local Util, Data, L = ns.Util, ns.Data, ns.L
+local Util, Data, L, Theme = ns.Util, ns.Data, ns.L, ns.Theme
 
 local UnitIcons = {}
 ns.UnitIcons = UnitIcons
 
-local ICON = "Interface\\Icons\\Spell_Nature_Acid_01"
-local icons = {} -- [unit] = frame
+local SIZE = 24
+local IDLE_ALPHA = 0.55
+local buttons = {} -- [unit] = button
 
 local function portraitOf(unitFrame)
     local container = unitFrame.TargetFrameContainer
     return (container and container.Portrait) or unitFrame.portrait or unitFrame
 end
 
-local function createIcon(unitFrame, unit)
-    local f = CreateFrame("Frame", nil, unitFrame)
-    f:SetSize(22, 22)
-    f:SetPoint("CENTER", portraitOf(unitFrame), "BOTTOMLEFT", 6, 6)
-    f:SetFrameLevel(unitFrame:GetFrameLevel() + 10)
-    local tex = f:CreateTexture(nil, "OVERLAY")
-    tex:SetAllPoints()
-    tex:SetTexture(ICON)
-    local mask = f:CreateMaskTexture()
-    mask:SetAllPoints(tex)
-    mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    tex:AddMaskTexture(mask)
-    f:EnableMouse(true)
-    f:SetScript("OnEnter", function(self)
-        if not self.entry then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(string.format(L["Spitlist: %s"], self.entry.name), 1, 0.25, 0.25)
+--- Who is shown in `unit`? Returns name, realm, class, or nil if not a usable other player.
+local function playerIn(unit)
+    if not ns.SafeBool(UnitExists(unit)) then return nil end
+    if ns.SafeBool(UnitIsPlayer(unit)) == false then return nil end -- secret = unknown: allow
+    if ns.SafeBool(UnitIsUnit(unit, "player")) == true then return nil end
+    local name, realm = UnitName(unit)
+    name, realm = ns.SafeString(name), ns.SafeString(realm)
+    if not name or not Util.IsValidName(name) then return nil end
+    realm = Util.NormalizeRealm(realm) or ns:GetPlayerRealm()
+    if not realm then return nil end
+    local _, classFile = UnitClass(unit)
+    return name, realm, ns.SafeString(classFile)
+end
+
+local function showTooltip(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if self.entry then
+        GameTooltip:AddLine(string.format(L["Spitlist: %s"], self.entry.name), Theme.RGB("tongue"))
         GameTooltip:AddLine(self.entry.reason, 1, 1, 1, true)
-        GameTooltip:Show()
+        GameTooltip:AddLine(string.format(L["added by %s"], Util.ShortName(self.entry.addedBy)), Theme.RGB("reed"))
+        GameTooltip:AddLine(L["Click to open the Spitlist"], Theme.RGB("reed"))
+    elseif self.target then
+        GameTooltip:AddLine(L["Add to Spitlist"], Theme.RGB("lily"))
+        GameTooltip:AddLine(string.format(L["Click to spit %s onto the list."], self.target.name), 1, 1, 1, true)
+    end
+    GameTooltip:Show()
+end
+
+local function createButton(unitFrame, unit)
+    local b = CreateFrame("Button", nil, unitFrame)
+    b:SetSize(SIZE, SIZE)
+    b:SetPoint("CENTER", portraitOf(unitFrame), "BOTTOMLEFT", 6, 6)
+    b:SetFrameLevel(unitFrame:GetFrameLevel() + 10)
+
+    -- lily-green ring behind a round icon
+    b.ring = Theme.RoundIcon(b, Theme.WHITE, SIZE, "ARTWORK")
+    b.ring:SetPoint("CENTER")
+    b.icon = Theme.RoundIcon(b, Theme.ICON_FROG, SIZE - 4, "OVERLAY")
+    b.icon:SetPoint("CENTER")
+
+    b:RegisterForClicks("LeftButtonUp")
+    b:SetScript("OnClick", function(self)
+        if self.entry then
+            ns.UI:Show("list")
+        elseif self.target then
+            ns.Dialogs:ShowAdd(self.target.name, self.target.realm, self.target.class)
+        end
     end)
-    f:SetScript("OnLeave", GameTooltip_Hide)
-    f:Hide()
-    f.unit = unit
-    return f
+    b:SetScript("OnEnter", function(self)
+        if not self.entry then self:SetAlpha(1) end
+        showTooltip(self)
+    end)
+    b:SetScript("OnLeave", function(self)
+        if not self.entry then self:SetAlpha(IDLE_ALPHA) end
+        GameTooltip_Hide()
+    end)
+    b:Hide()
+    return b
+end
+
+local function setMode(b, mode)
+    if mode == "listed" then
+        b.icon:SetTexture(Theme.ICON_SPIT)
+        b.icon:SetDesaturated(false)
+        b.ring:SetVertexColor(Theme.RGB("tongue"))
+        b:SetAlpha(1)
+    else
+        b.icon:SetTexture(Theme.ICON_FROG)
+        b.icon:SetDesaturated(true)
+        b.ring:SetVertexColor(Theme.RGB("moss"))
+        b:SetAlpha(b:IsMouseOver() and 1 or IDLE_ALPHA)
+    end
 end
 
 local function update(unit)
-    local f = icons[unit]
-    if not f then return end
-    local entry
-    if ns:Settings().unitIcons and Data.store and ns.SafeBool(UnitIsPlayer(unit)) then
-        local name, realm = UnitName(unit)
-        name, realm = ns.SafeString(name), ns.SafeString(realm)
-        if name then
-            entry = Data:IsListed(name, Util.NormalizeRealm(realm) or ns.playerRealm)
+    local b = buttons[unit]
+    if not b then return end
+    b.entry, b.target = nil, nil
+    local settings = ns:Settings()
+    local name, realm, class
+    if Data.store then name, realm, class = playerIn(unit) end
+
+    if name then
+        local entry = Data:IsListed(name, realm)
+        if entry and settings.unitIcons then
+            b.entry = entry
+            setMode(b, "listed")
+        elseif not entry and settings.quickAddButton then
+            b.target = { name = name, realm = realm, class = class }
+            setMode(b, "add")
         end
     end
-    f.entry = entry
-    f:SetShown(entry ~= nil)
+    b:SetShown(b.entry ~= nil or b.target ~= nil)
+    if b:IsShown() and b:IsMouseOver() then showTooltip(b) end
 end
 
 function UnitIcons:UpdateAll()
-    for unit in pairs(icons) do update(unit) end
+    for unit in pairs(buttons) do update(unit) end
 end
 
 function UnitIcons:Init()
-    if TargetFrame then icons.target = createIcon(TargetFrame, "target") end
-    if FocusFrame then icons.focus = createIcon(FocusFrame, "focus") end
+    if TargetFrame then buttons.target = createButton(TargetFrame, "target") end
+    if FocusFrame then buttons.focus = createButton(FocusFrame, "focus") end
     ns:RegisterEvent("PLAYER_TARGET_CHANGED", function() update("target") end)
     ns:RegisterEvent("PLAYER_FOCUS_CHANGED", function() update("focus") end)
     ns:On("ENTRIES_CHANGED", function() UnitIcons:UpdateAll() end)

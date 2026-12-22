@@ -4,7 +4,7 @@ A **WoW: Forever** addon that gives your guild a shared list of players to avoid
 
 - **Right-click a player's portrait → "Add to Spitlist…"** and type a reason.
 - The list is **shared with every guild mate who runs the addon** and kept in sync automatically.
-- Spitlisted players are **marked**: a red line on their tooltip, an icon on your target/focus portrait, and a warning when one joins your group, whispers you or invites you.
+- Spitlisted players are **marked**: a pulsing spit icon above their nameplate, a red line on their tooltip, an icon on your target/focus portrait, and a warning when one joins your group, whispers you or invites you.
 - **Auto-spit:** set a spitlisted player as your focus and your character does `/spit` on them.
 - **Scoreboard:** counts how many spittables each guild member has killed, and announces the **Frog of the Day** (most kills in the last 24 hours) when you log in.
 - Dressed in **Community Frog** swamp green. Ribbit.
@@ -24,7 +24,7 @@ To update, delete the old `Spitlist` folder and unzip the new version. Your list
 
 | I want to… | How |
 |---|---|
-| Add someone | Right-click their portrait (target, focus, party or raid frame) → **Add to Spitlist…**. Or `/spitlist add Name-Realm reason`, or **+ Add player** in the window. |
+| Add someone | Target them and click the **frog button** on their portrait. Or right-click their portrait (target, focus, party or raid frame) → **Add to Spitlist…**. Or `/spitlist add Name-Realm reason`, or **+ Add player** in the window. |
 | See the list | `/spitlist` (or `/spl`), or click Spitlist in the addon button under the minimap. |
 | See why someone is listed | Hover over them (tooltip line), or `/spitlist check Name`. |
 | Change the reason / remove | Right-click their portrait or their row in the list → **Edit reason…** / **Remove from Spitlist**. |
@@ -60,6 +60,8 @@ When you **focus** a spitlisted player, your character automatically does `/spit
 The addon counts a **kill** when you get honorable-kill credit for a spitlisted player, and a **killing blow** when you (or your pet) land it. Each member's addon reports their own kills to the guild. Kills the addon couldn't detect can be claimed by hand; they're marked as *claimed* in the scoreboard tooltip.
 
 ## Known limitations
+
+- **Nameplate markers** only appear on nameplates the game shows (friendly ones need **Shift+V**). In dungeons and raids Blizzard locks friendly nameplates, so no addon can mark them there.
 
 - **Only members who run the addon** receive the list, add to it and appear on the scoreboard.
 - **Trial and Veteran accounts** can't send addon messages on Forever. They receive the list but can't share their own additions.

@@ -50,7 +50,9 @@ local function currentGuildKey()
     local guildName, _, _, guildRealm = GetGuildInfo("player")
     guildName = ns.SafeString(guildName)
     if not guildName then return false end
-    return guildName .. "-" .. (Util.NormalizeRealm(ns.SafeString(guildRealm)) or ns.playerRealm)
+    local realm = Util.NormalizeRealm(ns.SafeString(guildRealm)) or ns.playerRealm
+    if not realm then return false end -- own realm not known yet; retry later
+    return guildName .. "-" .. realm
 end
 
 local function resolveGuild()
@@ -220,10 +222,7 @@ ns:RegisterEvent("ADDON_LOADED", function(_, loaded)
 end)
 
 ns:RegisterEvent("PLAYER_LOGIN", function()
-    local name = UnitName("player")
-    ns.playerRealm = Util.NormalizeRealm(GetNormalizedRealmName() or GetRealmName())
-    ns.playerFull = Util.FullName(name, ns.playerRealm)
-    ns.playerKey = Util.Key(name, ns.playerRealm)
+    ns:GetPlayerRealm() -- sets playerRealm/playerFull/playerKey; retried later if the realm isn't known yet
 
     ns.Permissions:Init()
     ns.Comm:Init()
@@ -234,6 +233,7 @@ ns:RegisterEvent("PLAYER_LOGIN", function()
     ns.UI:Init()
     ns.Tooltip:Init()
     ns.UnitIcons:Init()
+    ns.Nameplates:Init()
     ns.SettingsPanel:Init()
 
     ns:On("ROSTER_READY", function() if ns.guildKey then scheduleHello() end end)
@@ -241,5 +241,8 @@ ns:RegisterEvent("PLAYER_LOGIN", function()
     C_Timer.After(CHAMPION_DELAY, function() ns.Notify:DailyChampion() end)
 end)
 
+ns:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+    if not ns.playerRealm and ns:GetPlayerRealm() then resolveGuild() end
+end)
 ns:RegisterEvent("PLAYER_GUILD_UPDATE", function() if ns.playerFull then resolveGuild() end end)
 ns:RegisterEvent("GUILD_ROSTER_UPDATE", function() if ns.playerFull then resolveGuild() end end)

@@ -119,10 +119,13 @@ end
 function Dialogs:ShowAddByText(text)
     text = Util.Trim(text or "")
     local name, realm = ns:ResolveName(text)
-    ns:Debug("add by name: input=%q name=%s realm=%s playerRealm=%s",
-        text, tostring(name), tostring(realm), tostring(ns.playerRealm))
+    ns:Debug("add by name: input=%q bytes=[%s] name=%s realm=%s playerRealm=%s",
+        text, table.concat({ text:byte(1, -1) }, " "), tostring(name), tostring(realm), tostring(ns.playerRealm))
     if not name or not realm or not Util.IsValidName(name) or not Util.IsValidRealm(realm) then
-        ns:Print("|cffff6060" .. string.format(L["\"%s\" isn't a valid character name. Use Name or Name-Realm."], text) .. "|r")
+        local why = not realm and L["your realm isn't known yet, try Name-Realm"]
+            or (name and not Util.IsValidName(name)) and string.format(L["\"%s\" has characters a name can't have"], name)
+            or L["the realm part looks wrong"]
+        ns:Print("|cffff6060" .. string.format(L["\"%s\" isn't a valid character name (%s)."], text, why) .. "|r")
         return
     end
     local existing = ns.Data:IsListed(name, realm)

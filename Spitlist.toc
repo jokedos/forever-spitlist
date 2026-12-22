@@ -32,6 +32,7 @@ UI\ListTab.lua
 UI\ScoreboardTab.lua
 UI\Tooltip.lua
 UI\UnitIcons.lua
+UI\Nameplates.lua
 UI\Settings.lua
 
 Core.lua

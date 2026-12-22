@@ -60,6 +60,31 @@ describe("Util names", function()
     end)
 end)
 
+describe("Util.CleanNameInput (pasted names)", function()
+    local cases = {
+        { "Gankmaster - Doom Howl", "Gankmaster-Doom Howl" },
+        { "[Gankmaster]", "Gankmaster" },
+        { "|cffc41f3bGankmaster|r", "Gankmaster" },
+        { "|Hplayer:Gankmaster-Realm|h[Gankmaster]|h", "Gankmaster" },
+        { "Gankmaster\194\160", "Gankmaster" },
+        { "\226\128\139Gankmaster\239\187\191", "Gankmaster" },
+        { "\"Gankmaster-Kel'Thuzad\"\n", "Gankmaster-Kel'Thuzad" },
+        { "Väinö", "Väinö" },
+    }
+    for _, case in ipairs(cases) do
+        it("cleans " .. case[1], function()
+            assert.are.equal(case[2], Util.CleanNameInput(case[1]))
+        end)
+    end
+
+    it("produces a valid name and realm after splitting", function()
+        local name, realm = Util.SplitFullName(Util.CleanNameInput("  gankmaster - Doom Howl\194\160"), "Home")
+        assert.are.equal("Gankmaster", name)
+        assert.are.equal("DoomHowl", realm)
+        assert.is_true(Util.IsValidName(name) and Util.IsValidRealm(realm))
+    end)
+end)
+
 describe("Util text", function()
     it("strips escape sequences and control characters", function()
         local s = Util.SanitizeText("|cffff0000red|r\nline\ttab  ", 140)

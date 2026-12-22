@@ -19,7 +19,7 @@ globals = {
 -- WoW API and FrameXML used by the addon
 read_globals = {
     "ACCEPT", "CANCEL", "YES", "NO",
-    "C_AddOns", "C_ChatInfo", "C_ClassColor", "C_EncodingUtil", "C_EventUtils", "C_GuildInfo", "C_Timer",
+    "C_AddOns", "C_ChatInfo", "C_NamePlate", "C_ClassColor", "C_EncodingUtil", "C_EventUtils", "C_GuildInfo", "C_Timer",
     "ChatTypeInfo", "CreateColor", "CreateDataProvider", "CreateFrame", "CreateScrollBoxListLinearView",
     "date", "DEFAULT_CHAT_FRAME", "DoEmote", "Enum",
     "FocusFrame", "GameTooltip", "GameTooltip_Hide", "geterrorhandler",

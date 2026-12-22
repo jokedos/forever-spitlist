@@ -26,12 +26,28 @@ local function ready()
     return false
 end
 
---- Accepts "Name", "Name-Realm" or separate parts; returns name, realm or nil.
+--- Your own realm, looked up again if it wasn't available at login.
+function ns:GetPlayerRealm()
+    if not ns.playerRealm then
+        local realm = ns.SafeString(GetNormalizedRealmName()) or ns.SafeString(GetRealmName())
+        ns.playerRealm = Util.NormalizeRealm(realm)
+        if ns.playerRealm and not ns.playerFull then
+            local name = ns.SafeString(UnitName("player"))
+            if name then
+                ns.playerFull = Util.FullName(name, ns.playerRealm)
+                ns.playerKey = Util.Key(name, ns.playerRealm)
+            end
+        end
+    end
+    return ns.playerRealm
+end
+
+--- Accepts "Name", "Name-Realm" (typed or pasted) or separate parts; returns name, realm or nil.
 function ns:ResolveName(nameOrFull, realm)
     if realm then
-        return Util.Capitalize(nameOrFull), Util.NormalizeRealm(realm)
+        return Util.Capitalize(Util.CleanNameInput(nameOrFull)), Util.NormalizeRealm(realm)
     end
-    return Util.SplitFullName(nameOrFull, ns.playerRealm)
+    return Util.SplitFullName(Util.CleanNameInput(nameOrFull), ns:GetPlayerRealm())
 end
 
 function ns:AddPlayer(name, realm, reason, class)

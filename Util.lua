@@ -106,6 +106,31 @@ function Util.IsValidRealm(realm)
         and not realm:find(REALM_FORBIDDEN)
 end
 
+-- Invisible / odd characters that copy-paste can drag along (UTF-8 byte sequences).
+local INVISIBLE = {
+    "\194\160",                 -- no-break space (U+00A0)
+    "\226\128[\128-\143]",      -- en/em/thin/zero-width spaces, ZWJ/ZWNJ, LRM/RLM (U+2000-200F)
+    "\226\128[\168-\175]",      -- line/paragraph separators, bidi embeddings (U+2028-202F)
+    "\226\129[\160-\175]",      -- word joiner, invisible operators (U+2060-206F)
+    "\239\187\191",             -- byte order mark (U+FEFF)
+}
+
+--- Cleans a typed or pasted character name: strips UI escape codes (colors, links,
+--- textures), invisible characters, brackets and quotes, and spaces around the hyphen.
+--- "[|cffc41f3bGank|r] - Doom Howl" -> "Gank-Doom Howl"
+function Util.CleanNameInput(s)
+    if type(s) ~= "string" then return "" end
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        :gsub("|H.-|h", ""):gsub("|h", "")
+        :gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|n", " ")
+    for _, pattern in ipairs(INVISIBLE) do
+        s = s:gsub(pattern, " ")
+    end
+    s = s:gsub("[%[%]\"]", "")
+    s = s:gsub("[ \t\r\n]*%-[ \t\r\n]*", "-")
+    return Util.Trim(s)
+end
+
 --- Splits "Name-Realm" (or "Name") into a capitalized name and a normalized realm.
 function Util.SplitFullName(full, defaultRealm)
     if type(full) ~= "string" then return nil end
