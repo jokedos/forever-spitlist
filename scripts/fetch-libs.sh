@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Fetches the embedded libraries into Libs/ for local development.
-# Releases don't need this: the BigWigs packager reads .pkgmeta instead.
+# Updates the embedded libraries in Libs/ to the latest Ace3. Commit the result.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

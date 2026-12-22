@@ -8,6 +8,7 @@ Status: **implemented** (2026-12-22). Decisions are in section 10. Current docs:
 > - **Live messages:** one `ENTRY` message (record with a `deleted` flag) replaces `ADD`/`UPD`/`DEL`.
 > - **Sync:** `HELLO`/`HI`/`SYNCING`/`SYNC` with 16-bucket digests replaces the "max timestamp" delta. A timestamp delta misses records that were made earlier but never received.
 > - **Removal rank:** a constant (`ns.OFFICER_MAX_RANK`), not a setting, so every client accepts the same changes.
+> - **Libraries are committed** in `Libs/` (2026-12-22), so the repo can be cloned straight into AddOns and updated with `git pull`. `.pkgmeta` has no externals.
 > - **Libraries:** AceComm + AceSerializer only, no AceDB or AceGUI. Settings use the native Settings panel. The minimap button is the built-in addon compartment; no LibDBIcon.
 
 ## 1. Goal

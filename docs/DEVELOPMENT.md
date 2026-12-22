@@ -4,14 +4,30 @@
 
 Requirements: git, bash, and Lua 5.1 or LuaJIT for the tests (`brew install luajit`).
 
+The repo is a complete addon: the libraries are committed in `Libs/`.
+
+**Simplest (any OS):** clone the repo straight into the AddOns folder as `Spitlist`:
+
 ```bash
-git clone <this repo> forever-spitlist
-cd forever-spitlist
-scripts/fetch-libs.sh                       # puts Ace3 libraries into Libs/ (not committed)
-scripts/link-addon.sh "/Applications/World of Warcraft/_forever_/Interface/AddOns"
+cd "<WoW>/_forever_/Interface/AddOns"
+git clone <this repo> Spitlist
+# later: git pull, then /reload in game
 ```
 
-`link-addon.sh` symlinks the repo into the game as `AddOns/Spitlist`. Edit the files, then `/reload` in game.
+**Keep the repo elsewhere and link it into the game:**
+
+```bash
+# macOS / Linux
+scripts/link-addon.sh "/Applications/World of Warcraft/_forever_/Interface/AddOns"
+```
+```cmd
+:: Windows (junction, no admin rights needed)
+mklink /J "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\Spitlist" "%USERPROFILE%\forever-spitlist"
+```
+
+Edit the files, then `/reload` in game.
+
+**Updating the libraries:** run `scripts/fetch-libs.sh` (it needs Git Bash on Windows), test in game, then commit `Libs/`.
 
 **Recommended editor:** VS Code with the *Lua* extension (LuaLS) and Ketho's *WoW API* extension. `.luarc.json` is already set up. `.editorconfig` sets the formatting: 4 spaces, LF line endings.
 
@@ -53,7 +69,6 @@ Releases are guild-only zips attached to GitHub Releases.
 1. Update `CHANGELOG.md`.
 2. Commit, then tag: `git tag v1.0.0 && git push origin v1.0.0`.
 3. The **Release** workflow runs the BigWigs packager, which:
-   - fetches the libraries listed in `.pkgmeta`,
    - replaces `@project-version@` in the TOC,
    - leaves out `docs/`, `tests/`, `scripts/` and the dotfiles,
    - attaches `Spitlist-v1.0.0.zip` to the release.

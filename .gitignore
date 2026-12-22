@@ -1,7 +1,6 @@
-# Embedded libraries are fetched (scripts/fetch-libs.sh locally, .pkgmeta in releases)
-/Libs/
 # Packager output
 /.release/
 .DS_Store
 # Local Claude Code settings
 /.claude/settings.local.json
+/dist/
