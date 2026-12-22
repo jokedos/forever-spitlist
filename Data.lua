@@ -13,7 +13,7 @@ local Data = {}
 ns.Data = Data
 
 local pairs, ipairs, type, next = pairs, ipairs, type, next
-local tsort, strlower = table.sort, string.lower
+local tsort, strlower = table.sort, Util.Lower
 
 Data.BUCKETS = 16
 Data.FUTURE_TOLERANCE = 300 -- seconds a peer's clock may run ahead of ours
@@ -85,7 +85,7 @@ function Data.ValidateEntry(rec, now)
     if not Util.IsValidFullName(rec.addedBy) or not Util.IsValidFullName(rec.updatedBy) then return nil end
     if not isTimestamp(rec.addedAt, now) or not isTimestamp(rec.updatedAt, now) then return nil end
     if rec.updatedAt < rec.addedAt then return nil end
-    if rec.class ~= nil and (type(rec.class) ~= "string" or #rec.class > 20 or not rec.class:match("^%u+$")) then
+    if rec.class ~= nil and (type(rec.class) ~= "string" or #rec.class > 20 or not rec.class:match("^[A-Z]+$")) then
         return nil
     end
     if rec.deleted ~= nil and type(rec.deleted) ~= "boolean" then return nil end
@@ -241,24 +241,31 @@ function Data:MergeKill(rec, now)
     return "new", clean
 end
 
---- Rows sorted for display: { killer, kills, killingBlows, claimed, lastAt, lastVictim }
-function Data:Scoreboard()
+local function addKill(rows, byKiller, k)
+    local id = strlower(k.killer)
+    local row = byKiller[id]
+    if not row then
+        row = { killer = k.killer, kills = 0, killingBlows = 0, claimed = 0, lastAt = 0 }
+        byKiller[id] = row
+        rows[#rows + 1] = row
+    end
+    row.kills = row.kills + 1
+    if k.kb then row.killingBlows = row.killingBlows + 1 end
+    if k.claimed then row.claimed = row.claimed + 1 end
+    if k.at > row.lastAt then
+        row.lastAt = k.at
+        row.lastVictim = k.victimName
+    end
+end
+
+--- Rows sorted for display: { killer, kills, killingBlows, claimed, lastAt, lastVictim }.
+--- With `since`, only kills at or after that time count (e.g. the last 24 hours).
+function Data:Scoreboard(since)
     local rows, byKiller = {}, {}
     if not self.store then return rows end
     for _, k in pairs(self.store.kills) do
-        local id = strlower(k.killer)
-        local row = byKiller[id]
-        if not row then
-            row = { killer = k.killer, kills = 0, killingBlows = 0, claimed = 0, lastAt = 0 }
-            byKiller[id] = row
-            rows[#rows + 1] = row
-        end
-        row.kills = row.kills + 1
-        if k.kb then row.killingBlows = row.killingBlows + 1 end
-        if k.claimed then row.claimed = row.claimed + 1 end
-        if k.at > row.lastAt then
-            row.lastAt = k.at
-            row.lastVictim = k.victimName
+        if not since or k.at >= since then
+            addKill(rows, byKiller, k)
         end
     end
     tsort(rows, function(a, b)

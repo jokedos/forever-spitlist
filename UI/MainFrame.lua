@@ -2,7 +2,7 @@
 -- built on the modern ScrollBox list.
 
 local _, ns = ...
-local L = ns.L
+local L, Theme = ns.L, ns.Theme
 
 local UI = { tabs = {}, dirty = {} }
 ns.UI = UI
@@ -23,9 +23,15 @@ function UI.CreateTable(parent, columns, initRow)
     header:SetPoint("TOPRIGHT", -20, 0)
     header:SetHeight(18)
 
+    local underline = header:CreateTexture(nil, "ARTWORK")
+    underline:SetPoint("BOTTOMLEFT")
+    underline:SetPoint("BOTTOMRIGHT")
+    underline:SetHeight(1)
+    underline:SetColorTexture(Theme.RGB("moss"))
+
     local x = 4
     for _, col in ipairs(columns) do
-        local fs = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        local fs = Theme.Text(header, "GameFontNormalSmall", "lily")
         fs:SetPoint("LEFT", header, "LEFT", x, 0)
         fs:SetWidth(col.width)
         fs:SetJustifyH(col.justify or "LEFT")
@@ -68,7 +74,7 @@ function UI.CreateTable(parent, columns, initRow)
     end)
     ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
 
-    local empty = parent:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge")
+    local empty = Theme.Text(parent, "GameFontNormalLarge", "reed")
     empty:SetPoint("CENTER", scrollBox, "CENTER")
     empty:SetWidth(420)
 
@@ -87,10 +93,11 @@ end
 ---------------------------------------------------------------------------
 
 local function createWindow()
-    local f = CreateFrame("Frame", FRAME_NAME, UIParent, "BasicFrameTemplateWithInset")
-    f:SetSize(660, 460)
+    local f = CreateFrame("Frame", FRAME_NAME, UIParent, "BackdropTemplate")
+    f:SetSize(680, 480)
     f:SetPoint("CENTER")
     f:SetFrameStrata("HIGH")
+    f:SetToplevel(true)
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
@@ -99,39 +106,70 @@ local function createWindow()
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
     f:Hide()
     tinsert(UISpecialFrames, FRAME_NAME) -- close with Escape
+    Theme.ApplyBackdrop(f, "pond", "moss", 0.97)
 
-    local title = f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    if not f.TitleText then title:SetPoint("TOP", 0, -5) end
+    -- header band with a swampy gradient
+    local band = f:CreateTexture(nil, "BACKGROUND", nil, 1)
+    band:SetPoint("TOPLEFT", 1, -1)
+    band:SetPoint("TOPRIGHT", -1, -1)
+    band:SetHeight(58)
+    Theme.Gradient(band, "moss", "pond", 0.55, 0)
+
+    -- the frog mascot in a lily-green ring, peeking over the top edge
+    local ring = Theme.RoundIcon(f, Theme.WHITE, 62, "OVERLAY")
+    ring:SetPoint("TOPLEFT", 7, 17)
+    ring:SetVertexColor(Theme.RGB("lily"))
+    local frog = Theme.RoundIcon(f, Theme.ICON_FROG, 56, "OVERLAY")
+    frog:SetDrawLayer("OVERLAY", 2)
+    frog:SetPoint("CENTER", ring, "CENTER")
+
+    local title = Theme.Text(f, "GameFontNormalHuge", "lily")
+    title:SetPoint("TOPLEFT", 76, -10)
     title:SetText("Spitlist")
+    local subtitle = Theme.Text(f, "GameFontHighlightSmall", "reed")
+    subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 1, -3)
+    f.subtitle = subtitle
+
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 2, 2)
 
     f.tabButtons = {}
     local function addTabButton(key, label, anchor)
-        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        b:SetSize(110, 22)
+        local b = Theme.CreateButton(f, label, 120, 24)
         if anchor then
-            b:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
+            b:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
         else
-            b:SetPoint("TOPLEFT", 12, -30)
+            b:SetPoint("TOPLEFT", 14, -66)
         end
-        b:SetText(label)
         b:SetScript("OnClick", function() UI:Show(key) end)
         f.tabButtons[key] = b
         return b
     end
     local first = addTabButton("list", L["Spitlist"])
-    addTabButton("scoreboard", L["Scoreboard"], first)
+    addTabButton("scoreboard", L["Top Spitters"], first)
 
-    local settings = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    settings:SetSize(90, 22)
-    settings:SetPoint("TOPRIGHT", -12, -30)
-    settings:SetText(L["Settings"])
+    local settings = Theme.CreateButton(f, L["Settings"], 90, 24)
+    settings:SetPoint("TOPRIGHT", -14, -66)
     settings:SetScript("OnClick", function() ns.SettingsPanel:Open() end)
 
-    f.content = CreateFrame("Frame", nil, f)
-    f.content:SetPoint("TOPLEFT", 14, -60)
-    f.content:SetPoint("BOTTOMRIGHT", -12, 12)
+    local divider = f:CreateTexture(nil, "ARTWORK")
+    divider:SetPoint("TOPLEFT", 14, -96)
+    divider:SetPoint("TOPRIGHT", -14, -96)
+    divider:SetHeight(1)
+    divider:SetColorTexture(Theme.RGB("moss"))
 
-    f:SetScript("OnShow", function() UI:RefreshVisible() end)
+    f.content = CreateFrame("Frame", nil, f)
+    f.content:SetPoint("TOPLEFT", 16, -106)
+    f.content:SetPoint("BOTTOMRIGHT", -14, 30)
+
+    local footer = Theme.Text(f, "GameFontDisableSmall", "reed")
+    footer:SetPoint("BOTTOMLEFT", 16, 10)
+    footer:SetText(Theme.Color("lily", Theme.GUILD_NAME) .. "  ·  " .. L["guild-shared, ribbit-certified"])
+
+    f:SetScript("OnShow", function(self)
+        self.subtitle:SetText(L[Theme.RandomTagline()])
+        UI:RefreshVisible()
+    end)
     return f
 end
 
@@ -159,7 +197,7 @@ function UI:Show(key)
     self.current = key
     for k, tab in pairs(self.tabs) do
         tab.frame:SetShown(k == key)
-        f.tabButtons[k]:SetEnabled(k ~= key)
+        f.tabButtons[k]:SetActive(k == key)
     end
     f:Show()
     self:RefreshVisible()

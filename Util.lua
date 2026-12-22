@@ -5,7 +5,16 @@ local _, ns = ...
 local Util = {}
 ns.Util = Util
 
-local strbyte, strsub, strlower, strupper, strformat = string.byte, string.sub, string.lower, string.upper, string.format
+local strbyte, strsub, strchar, strformat = string.byte, string.sub, string.char, string.format
+
+-- ASCII-only case conversion. string.lower/upper follow the client's C locale and
+-- could rewrite bytes inside UTF-8 letters, giving different keys on different clients.
+local function lowerChar(c) return strchar(strbyte(c) + 32) end
+local function upperChar(c) return strchar(strbyte(c) - 32) end
+
+local function strlower(s) return (s:gsub("[A-Z]", lowerChar)) end
+local function strupper(s) return (s:gsub("[a-z]", upperChar)) end
+Util.Lower, Util.Upper = strlower, strupper
 local tconcat, tostring, type = table.concat, tostring, type
 
 Util.MAX_REASON_CHARS = 140
@@ -17,8 +26,13 @@ Util.HASH_MOD = 2147483647 -- 2^31 - 1, keeps all arithmetic exact in Lua 5.1 do
 -- Text
 ---------------------------------------------------------------------------
 
+-- Text helpers use explicit ASCII byte ranges, never %s/%c: those classes follow
+-- the client's C locale and can match bytes inside UTF-8 letters (ä, ö, ...).
+local SPACE = "[ \t\r\n]"
+local CONTROL = "[\1-\31\127]"
+
 function Util.Trim(s)
-    return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+    return (s:gsub("^" .. SPACE .. "+", ""):gsub(SPACE .. "+$", ""))
 end
 
 --- Number of UTF-8 characters in `s`.
@@ -46,7 +60,7 @@ end
 --- control characters and repeated whitespace, then caps the length.
 function Util.SanitizeText(s, maxChars)
     if type(s) ~= "string" then return "" end
-    s = s:gsub("|", ""):gsub("%c", " "):gsub("%s+", " ")
+    s = s:gsub("|", ""):gsub(CONTROL, " "):gsub(" +", " ")
     s = Util.Trim(s)
     return Util.Utf8Truncate(s, maxChars or Util.MAX_REASON_CHARS)
 end
@@ -58,7 +72,7 @@ end
 --- Realm names are stored the way GetNormalizedRealmName() returns them: no spaces or hyphens.
 function Util.NormalizeRealm(realm)
     if type(realm) ~= "string" then return nil end
-    realm = realm:gsub("[%s%-]", "")
+    realm = realm:gsub("[ \t%-]", "")
     if realm == "" then return nil end
     return realm
 end
@@ -75,16 +89,21 @@ function Util.Capitalize(name)
     return strsub(name, 1, size) .. strlower(strsub(name, size + 1))
 end
 
+-- Explicit byte ranges instead of %d/%p/%s: those classes depend on the client's
+-- C locale, and on Windows they can match UTF-8 bytes of letters like "ä".
+local NAME_FORBIDDEN = "[\1-\64\91-\96\123-\127]"   -- ASCII that isn't a letter
+local REALM_FORBIDDEN = "[\1-\32%-|\127]"             -- control, space, hyphen, pipe
+
 function Util.IsValidName(name)
     return type(name) == "string"
         and #name >= 2 and #name <= Util.MAX_NAME_BYTES
-        and not name:find("[%s%d%p%c]")
+        and not name:find(NAME_FORBIDDEN)
 end
 
 function Util.IsValidRealm(realm)
     return type(realm) == "string"
         and #realm >= 1 and #realm <= Util.MAX_REALM_BYTES
-        and not realm:find("[%s|%c%-]")
+        and not realm:find(REALM_FORBIDDEN)
 end
 
 --- Splits "Name-Realm" (or "Name") into a capitalized name and a normalized realm.

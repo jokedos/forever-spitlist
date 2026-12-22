@@ -20,15 +20,15 @@ globals = {
 read_globals = {
     "ACCEPT", "CANCEL", "YES", "NO",
     "C_AddOns", "C_ChatInfo", "C_ClassColor", "C_EncodingUtil", "C_EventUtils", "C_GuildInfo", "C_Timer",
-    "ChatTypeInfo", "CreateDataProvider", "CreateFrame", "CreateScrollBoxListLinearView",
+    "ChatTypeInfo", "CreateColor", "CreateDataProvider", "CreateFrame", "CreateScrollBoxListLinearView",
     "date", "DEFAULT_CHAT_FRAME", "DoEmote", "Enum",
     "FocusFrame", "GameTooltip", "GameTooltip_Hide", "geterrorhandler",
-    "GetGuildInfo", "GetGuildRosterInfo", "GetNormalizedRealmName", "GetNumGroupMembers",
+    "GetBuildInfo", "GetGuildInfo", "GetGuildRosterInfo", "GetNormalizedRealmName", "GetNumGroupMembers",
     "GetNumGuildMembers", "GetNumSubgroupMembers", "GetPlayerInfoByGUID", "GetRealmName",
     "GetRealZoneText", "GetServerTime", "GetTime",
     "IsInGroup", "IsInGuild", "IsInRaid", "issecretvalue",
     "LibStub", "Menu", "MenuUtil", "PlaySound", "RaidNotice_AddMessage", "RaidWarningFrame",
-    "ScrollBoxConstants", "ScrollUtil", "Settings", "SOUNDKIT", "StaticPopup_Show",
+    "ScrollBoxConstants", "ScrollUtil", "Settings", "SOUNDKIT", "StaticPopup_Hide", "StaticPopup_Show",
     "TargetFrame", "tinsert", "TooltipDataProcessor", "UIParent",
     "UnitClass", "UnitExists", "UnitGUID", "UnitIsPlayer", "UnitIsUnit", "UnitName",
 }

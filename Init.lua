@@ -102,6 +102,13 @@ function ns:Print(message)
     DEFAULT_CHAT_FRAME:AddMessage(ns.CHAT_PREFIX .. message)
 end
 
+--- Debug output, enabled with /spitlist debug (not saved; resets on /reload).
+function ns:Debug(fmt, ...)
+    if not ns.debug then return end
+    local ok, text = pcall(string.format, fmt, ...)
+    DEFAULT_CHAT_FRAME:AddMessage("|cff888888Spitlist debug:|r " .. (ok and text or fmt))
+end
+
 function ns:Settings()
     return SpitlistDB and SpitlistDB.settings or ns.DEFAULTS
 end
@@ -118,4 +125,5 @@ ns.DEFAULTS = {
     autoSpit = true,          -- /spit when you focus a listed player
     autoSpitOnTarget = false, -- ... also when you target one
     spitCooldown = 300,       -- seconds between auto-spits on the same player
+    dailyChampion = true,     -- "frog of the day" message after login
 }

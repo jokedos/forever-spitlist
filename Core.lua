@@ -6,6 +6,7 @@ local Util, Data, L = ns.Util, ns.Data, ns.L
 local DB_VERSION = 1
 local HELLO_DELAY = 10       -- seconds after the roster is known
 local HELLO_FALLBACK = 30    -- send HELLO even if the roster never arrives
+local CHAMPION_DELAY = 25    -- after login: give the sync a moment, then announce the frog of the day
 
 ---------------------------------------------------------------------------
 -- Saved variables
@@ -86,6 +87,7 @@ local function printHelp()
         "/spitlist check <name> — " .. L["show why a player is listed"],
         "/spitlist claim <name> — " .. L["claim a kill you made"],
         "/spitlist top — " .. L["show the scoreboard"],
+        "/spitlist today — " .. L["show the frog of the day"],
         "/spitlist sync — " .. L["sync with guild mates now"],
         "/spitlist config — " .. L["open settings"],
     }
@@ -100,7 +102,7 @@ end
 local commands = {}
 
 function commands.add(rest)
-    local target, reason = rest:match("^(%S+)%s*(.-)$")
+    local target, reason = rest:match("^([^ ]+) *(.-)$")
     if not target then return ns.Dialogs:ShowAddByName() end
     local name, realm = ns:ResolveName(target)
     if not name or not realm then return ns:Print(L["That isn't a valid character name."]) end
@@ -131,6 +133,8 @@ function commands.claim(rest)
     if key then ns:ClaimKill(key) end
 end
 
+function commands.today() ns.Notify:DailyChampion() end
+
 function commands.top()
     local rows = Data:Scoreboard()
     if #rows == 0 then return ns:Print(L["No spittables killed yet. Go get them!"]) end
@@ -148,14 +152,29 @@ function commands.sync()
     ns:Print(L["Asked guild mates for updates."])
 end
 
+function commands.debug()
+    ns.debug = not ns.debug
+    ns:Print("debug " .. (ns.debug and "ON" or "OFF"))
+    if not ns.debug then return end
+    local _, _, _, interface = GetBuildInfo()
+    ns:Debug("interface=%s version=%s", tostring(interface), tostring(ns.version))
+    ns:Debug("player=%s realm=%s guildKey=%s store=%s roster=%s",
+        tostring(ns.playerFull), tostring(ns.playerRealm), tostring(ns.guildKey),
+        tostring(Data.store ~= nil), tostring(ns.Permissions:IsLoaded()))
+    ns:Debug("Menu.ModifyMenu=%s TooltipDataProcessor=%s C_EncodingUtil=%s PerformEmote=%s",
+        tostring(Menu and Menu.ModifyMenu ~= nil), tostring(TooltipDataProcessor ~= nil),
+        tostring(C_EncodingUtil ~= nil), tostring(C_ChatInfo and C_ChatInfo.PerformEmote ~= nil))
+    ns:Debug("Now right-click a player's portrait; each menu that opens is logged here.")
+end
+
 function commands.config() ns.SettingsPanel:Open() end
 commands.settings = commands.config
 commands.options = commands.config
 commands.help = printHelp
 
 local function onSlash(msg)
-    local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
-    cmd = (cmd or ""):lower()
+    local cmd, rest = Util.Trim(msg or ""):match("^([^ ]*) *(.-)$")
+    cmd = Util.Lower(cmd or "")
     if cmd == "" then return ns.UI:Toggle() end
     local handler = commands[cmd]
     if handler then handler(rest or "") else printHelp() end
@@ -219,6 +238,7 @@ ns:RegisterEvent("PLAYER_LOGIN", function()
 
     ns:On("ROSTER_READY", function() if ns.guildKey then scheduleHello() end end)
     resolveGuild()
+    C_Timer.After(CHAMPION_DELAY, function() ns.Notify:DailyChampion() end)
 end)
 
 ns:RegisterEvent("PLAYER_GUILD_UPDATE", function() if ns.playerFull then resolveGuild() end end)

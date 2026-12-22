@@ -161,6 +161,17 @@ describe("Data kills and scoreboard", function()
         assert.are.equal(3, Data:KillCountsByVictim()["other-realm"])
         assert.are.equal(2, Data:KillTotalFor("bob-realm"))
     end)
+
+    it("limits the scoreboard to recent kills (frog of the day)", function()
+        Data:MergeKill(Data.BuildKill(ALICE, "Gankmaster", "Realm", NOW - 90000, true), NOW)
+        Data:MergeKill(Data.BuildKill(ALICE, "Other", "Realm", NOW - 80000, true), NOW)
+        Data:MergeKill(Data.BuildKill(BOB, "Gankmaster", "Realm", NOW - 3600, false), NOW)
+        local today = Data:Scoreboard(NOW - 86400)
+        assert.are.equal(2, #today)
+        assert.are.equal(1, today[1].kills) -- Alice's 25h-old kill no longer counts
+        assert.are.equal(ALICE, Data:Scoreboard()[1].killer)
+        assert.are.same({}, Data:Scoreboard(NOW))
+    end)
 end)
 
 describe("Data bucket sync", function()

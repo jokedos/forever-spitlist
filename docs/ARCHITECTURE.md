@@ -27,6 +27,7 @@ Load order is defined in `Spitlist.toc`. Each file receives the private namespac
 | `Menu.lua` | Right-click entries via `Menu.ModifyMenu` | yes |
 | `AutoSpit.lua` | `/spit` on focus (and optionally target) | yes |
 | `Kills.lua` | Kill detection; honor-message parsing is pure and unit-tested | partly |
+| `UI/Theme.lua` | Community Frog palette, icons, chat prefix, themed widget helpers (loaded right after `Init.lua`) | yes |
 | `UI/Templates.xml` | Row template for tables | — |
 | `UI/MainFrame.lua` | Window, tabs, ScrollBox table widget | yes |
 | `UI/ListTab.lua`, `UI/ScoreboardTab.lua` | The two tabs | yes |

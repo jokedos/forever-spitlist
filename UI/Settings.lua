@@ -11,6 +11,7 @@ local OPTIONS = {
     { key = "notifySound", label = "Play a sound when someone is added" },
     { key = "showReason", label = "Include the reason in chat messages" },
     { key = "killNotify", label = "Show a chat message when a spittable is killed" },
+    { key = "dailyChampion", label = "Announce the Frog of the Day when you log in" },
     { key = "tooltip", label = "Show the reason on player tooltips" },
     { key = "unitIcons", label = "Show an icon on target and focus portraits" },
     { key = "groupWarn", label = "Warn when a spitlisted player joins your group" },
@@ -25,7 +26,8 @@ local function build()
 
     local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 16, -16)
-    title:SetText("Spitlist " .. (ns.version or ""))
+    title:SetText(ns.Theme.InlineIcon(ns.Theme.ICON_FROG, 20) .. " " .. ns.Theme.Color("lily", "Spitlist")
+        .. "  " .. ns.Theme.Color("reed", ns.Theme.GUILD_NAME .. " · " .. (ns.version or "")))
 
     local y = -50
     panel.checks = {}
@@ -40,7 +42,7 @@ local function build()
             ns:Fire("SETTINGS_CHANGED", opt.key)
         end)
         panel.checks[opt.key] = cb
-        y = y - 30
+        y = y - 28
     end
 
     local cdLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")

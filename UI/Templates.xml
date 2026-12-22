@@ -7,7 +7,7 @@
         <Layers>
             <Layer level="BACKGROUND">
                 <Texture parentKey="Stripe" setAllPoints="true" hidden="true">
-                    <Color r="1" g="1" b="1" a="0.05"/>
+                    <Color r="0.55" g="0.82" b="0.32" a="0.06"/>
                 </Texture>
             </Layer>
             <Layer level="ARTWORK">
@@ -18,6 +18,8 @@
                 <FontString parentKey="Col5" inherits="GameFontHighlightSmall" justifyH="LEFT" maxLines="1"/>
             </Layer>
         </Layers>
-        <HighlightTexture file="Interface\QuestFrame\UI-QuestTitleHighlight" alphaMode="ADD"/>
+        <HighlightTexture setAllPoints="true">
+            <Color r="0.55" g="0.82" b="0.32" a="0.18"/>
+        </HighlightTexture>
     </Button>
 </Ui>

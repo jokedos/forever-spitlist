@@ -1,10 +1,10 @@
 ## Interface: 16001
-## Title: Spitlist
+## Title: |cff8cd152Spitlist|r |cff9ead8c(Community Frog)|r
 ## Notes: Guild-shared list of players to avoid. Right-click a player's portrait to add them.
 ## Author: Spitlist contributors
 ## Version: @project-version@
 ## Category: Social
-## IconTexture: Interface\Icons\Spell_Nature_Acid_01
+## IconTexture: Interface\Icons\Spell_Shaman_Hex
 ## SavedVariables: SpitlistDB
 ## SavedVariablesPerCharacter: SpitlistCharDB
 ## AddonCompartmentFunc: Spitlist_OnAddonCompartmentClick
@@ -14,6 +14,7 @@
 embeds.xml
 
 Init.lua
+UI\Theme.lua
 Util.lua
 Data.lua
 Permissions.lua

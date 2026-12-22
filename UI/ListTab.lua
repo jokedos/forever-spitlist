@@ -1,7 +1,7 @@
 -- Spitlist: the "Spitlist" tab: searchable list of entries with a right-click menu per row.
 
 local _, ns = ...
-local Util, Data, L = ns.Util, ns.Data, ns.L
+local Util, Data, L, Theme = ns.Util, ns.Data, ns.L, ns.Theme
 
 local ListTab = {}
 ns.UI:RegisterTab("list", ListTab)
@@ -28,16 +28,20 @@ local function initRow(row, item)
     row.spitEntry = e
     row.Col1:SetText(ns.Notify.ColoredName(Util.FullName(e.name, e.realm), e.class))
     row.Col2:SetText(e.reason)
+    row.Col2:SetTextColor(Theme.RGB("belly"))
     row.Col3:SetText(Util.ShortName(e.addedBy))
+    row.Col3:SetTextColor(Theme.RGB("reed"))
     row.Col4:SetText(formatDate(e.addedAt))
+    row.Col4:SetTextColor(Theme.RGB("reed"))
     row.Col5:SetText(item.kills > 0 and tostring(item.kills) or "")
+    row.Col5:SetTextColor(Theme.RGB("tongue"))
 
     row:SetScript("OnClick", function(self, button)
         if button == "RightButton" then showRowMenu(self) end
     end)
     row:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(Util.FullName(e.name, e.realm), 1, 0.82, 0)
+        GameTooltip:AddLine(Util.FullName(e.name, e.realm), Theme.RGB("lily"))
         GameTooltip:AddLine(e.reason, 1, 1, 1, true)
         GameTooltip:AddLine(string.format(L["Added by %s on %s"], Util.ShortName(e.addedBy), formatDate(e.addedAt)), 0.7, 0.7, 0.7)
         if e.updatedAt ~= e.addedAt then
@@ -58,13 +62,11 @@ function ListTab:Build(parent)
     search:HookScript("OnTextChanged", function() ListTab:Refresh() end)
     self.search = search
 
-    local add = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    add:SetSize(110, 22)
+    local add = Theme.CreateButton(parent, L["+ Add spittable"], 130, 22)
     add:SetPoint("TOPRIGHT", 0, 0)
-    add:SetText(L["+ Add player"])
     add:SetScript("OnClick", function() ns.Dialogs:ShowAddByName() end)
 
-    self.count = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    self.count = Theme.Text(parent, "GameFontNormalSmall", "reed")
     self.count:SetPoint("LEFT", search, "RIGHT", 12, 0)
 
     local body = CreateFrame("Frame", nil, parent)
@@ -82,19 +84,19 @@ end
 function ListTab:Refresh()
     if not self.table then return end
     local filter = self.search and self.search:GetText() or ""
-    filter = filter ~= "" and filter:lower() or nil
+    filter = filter ~= "" and Util.Lower(filter) or nil
     local kills = Data:KillCountsByVictim()
     local items = {}
     for _, e in ipairs(Data:List()) do
         if not filter
             or e.key:find(filter, 1, true)
-            or e.reason:lower():find(filter, 1, true)
-            or e.addedBy:lower():find(filter, 1, true) then
+            or Util.Lower(e.reason):find(filter, 1, true)
+            or Util.Lower(e.addedBy):find(filter, 1, true) then
             items[#items + 1] = { entry = e, kills = kills[e.key] or 0 }
         end
     end
     table.sort(items, function(a, b) return a.entry.addedAt > b.entry.addedAt end)
-    self.count:SetText(string.format(L["%d players"], Data:Count()))
-    self.table.SetData(items, Data.store and L["Nobody on the Spitlist yet.\nRight-click a player's portrait to add them."]
+    self.count:SetText(string.format(L["%d spittables in the pond"], Data:Count()))
+    self.table.SetData(items, Data.store and L["The pond is clean. No spittables yet.\nRight-click a player's portrait to add one."]
         or L["Waiting for guild data…"])
 end
