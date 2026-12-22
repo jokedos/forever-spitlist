@@ -4,6 +4,10 @@ All notable changes to this addon are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-22
+
+First test release. Not yet verified on the live Forever client; see docs/DEVELOPMENT.md for the checklist.
+
 ### Added
 - Guild-shared spitlist with reasons, synced between guild members who run the addon.
 - "Add to Spitlist…" on the right-click menus of target, focus, party and raid frames.

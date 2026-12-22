@@ -11,7 +11,7 @@ ns.PREFIX = "SPITLIST"          -- addon message prefix (max 16 chars)
 ns.PROTOCOL = 1                 -- bump when the wire format changes incompatibly
 ns.MIN_PROTOCOL = 1             -- oldest protocol we still understand
 ns.OFFICER_MAX_RANK = 1         -- guild rank index <= this may edit/remove anyone's entries (0 = GM)
-ns.RELEASES_URL = nil           -- set to your GitHub releases URL to show it in update notices
+ns.RELEASES_URL = "https://github.com/jokedos/forever-spitlist/releases" -- shown in update notices
 
 ---------------------------------------------------------------------------
 -- Localization: keys are the English strings; a locale file may override them.
